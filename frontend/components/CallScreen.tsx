@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import VideoView from "@/components/VideoView";
+import type { CallStats } from "@/lib/callStats";
 import { useVideoCall, type CallStatus, type Role } from "@/lib/useVideoCall";
 
 // The text shown for each call status. Phase 2 will give the rider calmer,
@@ -55,7 +56,7 @@ export default function CallScreen({ role, code }: Props) {
 // The call itself. It is a separate component so the camera only turns on
 // after "Join" was pressed (the hook starts when this component appears).
 function Call({ role, code }: Props) {
-  const { status, localStream, remoteStream } = useVideoCall(role, code);
+  const { status, localStream, remoteStream, stats } = useVideoCall(role, code);
 
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-black text-white">
@@ -76,13 +77,37 @@ function Call({ role, code }: Props) {
         className="absolute right-4 bottom-4 w-32 rounded-lg border-2 border-white sm:w-48"
       />
 
-      {/* role="status" makes screen readers announce the text when it changes. */}
-      <p
-        role="status"
-        className="absolute top-4 left-4 rounded-lg bg-black/70 px-4 py-2 text-lg"
-      >
-        Session {code}: {STATUS_TEXT[status]}
-      </p>
+      <div className="absolute top-4 left-4 mr-4 flex flex-col items-start gap-2">
+        {/* role="status" makes screen readers announce the text when it changes. */}
+        <p role="status" className="rounded-lg bg-black/70 px-4 py-2 text-lg">
+          Session {code}: {STATUS_TEXT[status]}
+        </p>
+
+        {/* Technical details for testing. Phase 2 removes them from the rider's
+            screen, which should stay simple. They are outside role="status" so
+            screen readers don't announce them every 2 seconds. */}
+        {stats && <StatsReadout stats={stats} />}
+      </div>
     </main>
+  );
+}
+
+// The call measurements as small text. "?" means the browser doesn't tell us.
+function StatsReadout({ stats }: { stats: CallStats }) {
+  return (
+    <div className="rounded-lg bg-black/70 px-3 py-2 font-mono text-xs">
+      <p>
+        Receiving {stats.receivedSize ?? "?"} · {stats.receivedFps ?? "?"} fps ·{" "}
+        {stats.receivedKbps ?? "?"} kbps · loss {stats.lossPercent ?? "?"}% · jitter{" "}
+        {stats.jitterMs ?? "?"} ms · buffer {stats.bufferMs ?? "?"} ms
+      </p>
+      <p>
+        Sending {stats.sentSize ?? "?"} · {stats.sentFps ?? "?"} fps · {stats.sentKbps ?? "?"} kbps
+        · limited by: {stats.limitedBy ?? "?"}
+      </p>
+      <p>
+        Network {stats.roundTripMs ?? "?"} ms · route: {stats.route ?? "?"}
+      </p>
+    </div>
   );
 }

@@ -10,7 +10,9 @@ export const metadata: Metadata = {
 // The root layout wraps every page of the app. `children` is the current page.
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en">
+    // Chrome on iPhone adds its own attribute to <html> before React starts, which
+    // React reports as a mismatch. This hides that warning for <html> only.
+    <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen bg-white text-gray-900 antialiased">{children}</body>
     </html>
   );

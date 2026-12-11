@@ -16,6 +16,7 @@
 
 import { useEffect, useState } from "react";
 import { apiUrl, websocketUrl } from "@/lib/api";
+import { readCallStats, type CallStats, type Totals } from "@/lib/callStats";
 
 export type Role = "companion" | "rider";
 
@@ -35,12 +36,28 @@ export type CallStatus =
 // which relays the video when a direct route is impossible (see README).
 const ICE_SERVERS: RTCIceServer[] = [{ urls: "stun:stun.l.google.com:19302" }];
 
+// Ask for HD video. Without this, browsers usually pick a blurry 640x480.
+// During the call, the browser still lowers the quality if the network is slow.
+const HD_VIDEO: MediaTrackConstraints = {
+  width: { ideal: 1280 },
+  height: { ideal: 720 },
+  frameRate: { ideal: 30 },
+};
+
+// The rider's camera uses a smaller picture on purpose. On a weak connection the
+// two videos can compete for the same space, and the road view matters most.
+const SMALL_VIDEO: MediaTrackConstraints = {
+  width: { ideal: 640 },
+  height: { ideal: 360 },
+  frameRate: { ideal: 30 },
+};
+
 // What each role sends. The companion films the road with the back camera
 // ("environment"), the rider uses the front camera ("user").
 // "ideal" means: use it if the device has one, otherwise any camera is fine.
 const MEDIA: Record<Role, MediaStreamConstraints> = {
-  companion: { video: { facingMode: { ideal: "environment" } }, audio: true },
-  rider: { video: { facingMode: { ideal: "user" } }, audio: true },
+  companion: { video: { ...HD_VIDEO, facingMode: { ideal: "environment" } }, audio: true },
+  rider: { video: { ...SMALL_VIDEO, facingMode: { ideal: "user" } }, audio: true },
 };
 
 // The messages that travel through the room.
@@ -56,6 +73,7 @@ export function useVideoCall(role: Role, code: string) {
   const [status, setStatus] = useState<CallStatus>("checking-room");
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [stats, setStats] = useState<CallStats | null>(null);
 
   // useEffect runs this once when the call screen appears. The function it
   // returns at the end runs when the screen goes away, to clean everything up.
@@ -64,6 +82,7 @@ export function useVideoCall(role: Role, code: string) {
     let socket: WebSocket | null = null;
     let peer: RTCPeerConnection | null = null;
     let camera: MediaStream | null = null;
+    let previousTotals: Totals | null = null; // from the last measurement
 
     function send(message: SignalMessage) {
       socket?.send(JSON.stringify(message));
@@ -72,8 +91,29 @@ export function useVideoCall(role: Role, code: string) {
     function closePeer() {
       peer?.close();
       peer = null;
+      previousTotals = null;
       setRemoteStream(null);
+      setStats(null);
     }
+
+    // Measure the call every 2 seconds while it is connected.
+    async function measure() {
+      const connection = peer;
+      if (connection?.connectionState !== "connected") return;
+      const result = await readCallStats(connection, previousTotals);
+      // The call may have ended or restarted while we were waiting.
+      if (stopped || connection !== peer) return;
+      previousTotals = result.totals;
+      setStats(result.stats);
+      // Next.js copies browser messages into the dev server's log, so we can
+      // read the numbers from both devices on the laptop.
+      if (process.env.NODE_ENV === "development") {
+        console.info(`Call stats (${role}): ${JSON.stringify(result.stats)}`);
+      }
+    }
+    const measureTimer = setInterval(() => {
+      measure().catch((error) => console.warn("Could not measure the call:", error));
+    }, 2000);
 
     // RTCPeerConnection is the browser's built-in object for a WebRTC call.
     // We make a fresh one for every new call attempt.
@@ -212,11 +252,12 @@ export function useVideoCall(role: Role, code: string) {
     // Cleanup: hang up, leave the room and switch the camera off.
     return () => {
       stopped = true;
+      clearInterval(measureTimer);
       socket?.close();
       peer?.close();
       camera?.getTracks().forEach((track) => track.stop());
     };
   }, [role, code]);
 
-  return { status, localStream, remoteStream };
+  return { status, localStream, remoteStream, stats };
 }
