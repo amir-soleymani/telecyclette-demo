@@ -60,10 +60,12 @@ function Call({ role, code }: Props) {
 
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-black text-white">
-      {/* The other person's video fills the screen. */}
+      {/* The other person's video, as large as possible without cutting anything
+          off: a phone held upright sends a tall picture, but a laptop is wide. */}
       <VideoView
         stream={remoteStream}
         label={`Live video from the ${OTHER_PERSON[role]}`}
+        showWhole
         className="h-full w-full"
       />
 
