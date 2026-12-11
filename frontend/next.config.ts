@@ -11,6 +11,11 @@ const nextConfig: NextConfig = {
   // Docker image small (see frontend/Dockerfile).
   output: "standalone",
 
+  // The dev server only serves its live-reload files to "localhost" unless we
+  // allow other addresses. These patterns cover the usual home and office
+  // Wi-Fi addresses, so a phone on the same Wi-Fi can open the dev server.
+  allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.*.*.*", "*.local"],
+
   // Turbopack is the tool that bundles our code. This rule sends every CSS
   // file through Tailwind, which turns the utility classes we use into CSS.
   turbopack: {

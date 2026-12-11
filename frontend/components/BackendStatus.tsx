@@ -3,10 +3,7 @@
 // React state and call the backend after the page has loaded.
 
 import { useEffect, useState } from "react";
-
-// The backend's address. NEXT_PUBLIC_ variables are copied into the browser
-// code when the app is built; the fallback is for local development.
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+import { apiUrl } from "@/lib/api";
 
 type Status = "checking" | "ok" | "database-down" | "backend-down";
 
@@ -24,7 +21,7 @@ export default function BackendStatus() {
   useEffect(() => {
     async function checkHealth() {
       try {
-        const response = await fetch(`${API_URL}/health`);
+        const response = await fetch(`${apiUrl()}/health`);
         const body = await response.json();
         setStatus(body.database === "ok" ? "ok" : "database-down");
       } catch {

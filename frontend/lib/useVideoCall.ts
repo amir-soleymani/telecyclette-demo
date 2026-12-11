@@ -1,0 +1,222 @@
+"use client";
+// A custom React "hook": a function that bundles state and side effects so a
+// component can use them in one line. This one runs the whole video call.
+//
+// How a WebRTC call is set up, in plain words:
+// 1. Each browser turns on its camera and microphone (getUserMedia).
+// 2. Each browser connects to our backend's room (a WebSocket). This is the
+//    "signaling" channel: a way to pass notes before the call exists.
+// 3. The companion (the caller) writes an "offer": a description of the video
+//    and audio it wants to send and how. It sends it through the room.
+// 4. The rider replies with an "answer" in the same format.
+// 5. Meanwhile, both browsers discover possible network routes to reach each
+//    other ("ICE candidates") and send them through the room too.
+// 6. The browsers try those routes and the video starts flowing directly
+//    between them. Our backend never sees the video.
+
+import { useEffect, useState } from "react";
+import { apiUrl, websocketUrl } from "@/lib/api";
+
+export type Role = "companion" | "rider";
+
+export type CallStatus =
+  | "checking-room"
+  | "room-not-found"
+  | "starting-camera"
+  | "camera-error"
+  | "waiting" // in the room, the other person isn't there yet
+  | "connecting" // both are in the room, the video call is being set up
+  | "connected"
+  | "disconnected"; // the link to our backend was lost
+
+// STUN server: a free public service that tells a browser its own public
+// internet address, so it can share it with the other browser. It is enough
+// on most home and office Wi-Fi. Real-world networks also need a TURN server,
+// which relays the video when a direct route is impossible (see README).
+const ICE_SERVERS: RTCIceServer[] = [{ urls: "stun:stun.l.google.com:19302" }];
+
+// What each role sends. The companion films the road with the back camera
+// ("environment"), the rider uses the front camera ("user").
+// "ideal" means: use it if the device has one, otherwise any camera is fine.
+const MEDIA: Record<Role, MediaStreamConstraints> = {
+  companion: { video: { facingMode: { ideal: "environment" } }, audio: true },
+  rider: { video: { facingMode: { ideal: "user" } }, audio: true },
+};
+
+// The messages that travel through the room.
+type SignalMessage =
+  | { type: "welcome"; others: Role[] }
+  | { type: "peer-joined"; role: Role }
+  | { type: "peer-left"; role: Role }
+  | { type: "offer"; description: RTCSessionDescriptionInit }
+  | { type: "answer"; description: RTCSessionDescriptionInit }
+  | { type: "ice-candidate"; candidate: RTCIceCandidateInit };
+
+export function useVideoCall(role: Role, code: string) {
+  const [status, setStatus] = useState<CallStatus>("checking-room");
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+
+  // useEffect runs this once when the call screen appears. The function it
+  // returns at the end runs when the screen goes away, to clean everything up.
+  useEffect(() => {
+    let stopped = false; // true once the screen has closed: ignore late events
+    let socket: WebSocket | null = null;
+    let peer: RTCPeerConnection | null = null;
+    let camera: MediaStream | null = null;
+
+    function send(message: SignalMessage) {
+      socket?.send(JSON.stringify(message));
+    }
+
+    function closePeer() {
+      peer?.close();
+      peer = null;
+      setRemoteStream(null);
+    }
+
+    // RTCPeerConnection is the browser's built-in object for a WebRTC call.
+    // We make a fresh one for every new call attempt.
+    function createPeer(): RTCPeerConnection {
+      closePeer();
+      const connection = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+
+      // Send our camera and microphone tracks to the other side.
+      for (const track of camera!.getTracks()) {
+        connection.addTrack(track, camera!);
+      }
+
+      // Each time the browser finds a possible network route, pass it on.
+      connection.onicecandidate = (event) => {
+        if (event.candidate) {
+          send({ type: "ice-candidate", candidate: event.candidate.toJSON() });
+        }
+      };
+
+      // The other side's video and audio arrive here.
+      connection.ontrack = (event) => {
+        setRemoteStream(event.streams[0]);
+      };
+
+      connection.onconnectionstatechange = () => {
+        if (connection.connectionState === "connected") {
+          setStatus("connected");
+        }
+      };
+
+      peer = connection;
+      return connection;
+    }
+
+    // Only the companion calls this: it starts the call by sending an offer.
+    async function sendOffer() {
+      const connection = createPeer();
+      await connection.setLocalDescription(await connection.createOffer());
+      send({ type: "offer", description: connection.localDescription!.toJSON() });
+    }
+
+    async function handleMessage(message: SignalMessage) {
+      switch (message.type) {
+        case "welcome":
+          // We just joined the room. Is the other person already here?
+          if (message.others.length === 0) {
+            setStatus("waiting");
+          } else {
+            setStatus("connecting");
+            if (role === "companion") await sendOffer();
+          }
+          break;
+
+        case "peer-joined":
+          // The other person arrived (or reloaded their page): start over.
+          setStatus("connecting");
+          if (role === "companion") await sendOffer();
+          else closePeer(); // the rider waits for the companion's offer
+          break;
+
+        case "peer-left":
+          closePeer();
+          setStatus("waiting");
+          break;
+
+        case "offer": {
+          // Only the rider receives offers. Reply with an answer.
+          const connection = createPeer();
+          await connection.setRemoteDescription(message.description);
+          await connection.setLocalDescription(await connection.createAnswer());
+          send({ type: "answer", description: connection.localDescription!.toJSON() });
+          break;
+        }
+
+        case "answer":
+          await peer?.setRemoteDescription(message.description);
+          break;
+
+        case "ice-candidate":
+          await peer?.addIceCandidate(message.candidate);
+          break;
+      }
+    }
+
+    async function start() {
+      // 1. Check the room exists before asking for the camera.
+      try {
+        const response = await fetch(`${apiUrl()}/rooms/${code}`);
+        if (stopped) return;
+        if (!response.ok) {
+          setStatus("room-not-found");
+          return;
+        }
+      } catch {
+        if (!stopped) setStatus("disconnected");
+        return;
+      }
+
+      // 2. Turn on the camera and microphone. The browser asks for permission.
+      setStatus("starting-camera");
+      try {
+        camera = await navigator.mediaDevices.getUserMedia(MEDIA[role]);
+      } catch {
+        if (!stopped) setStatus("camera-error");
+        return;
+      }
+      if (stopped) {
+        camera.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      setLocalStream(camera);
+
+      // 3. Join the room through the WebSocket.
+      socket = new WebSocket(`${websocketUrl()}/rooms/${code}/ws?role=${role}`);
+
+      // Messages are handled strictly one after another (a "queue" of
+      // promises). Without this, an ICE candidate could be processed while
+      // the offer before it is still half-done, and the browser would refuse it.
+      let queue = Promise.resolve();
+      socket.onmessage = (event) => {
+        const message: SignalMessage = JSON.parse(event.data);
+        queue = queue
+          .then(() => handleMessage(message))
+          .catch((error) => console.error("Signaling error:", error));
+      };
+
+      socket.onclose = () => {
+        if (stopped) return;
+        closePeer();
+        setStatus("disconnected");
+      };
+    }
+
+    start();
+
+    // Cleanup: hang up, leave the room and switch the camera off.
+    return () => {
+      stopped = true;
+      socket?.close();
+      peer?.close();
+      camera?.getTracks().forEach((track) => track.stop());
+    };
+  }, [role, code]);
+
+  return { status, localStream, remoteStream };
+}

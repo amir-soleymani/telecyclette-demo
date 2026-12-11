@@ -1,0 +1,71 @@
+"""Rooms: one "room" per ride session, identified by a short code.
+
+A room is where the companion's browser and the rider's browser meet. While
+they set up the video call, they send each other small messages through the
+room (this is called "signaling", see main.py).
+
+For Phase 1 the rooms live only in the backend's memory (a Python dict). That
+keeps things simple, but it means rooms disappear when the backend restarts.
+Sessions will be saved in the database in a later phase.
+"""
+
+import secrets
+
+from fastapi import WebSocket
+
+# Letters and digits that are hard to mix up when read aloud or typed:
+# no O/0, no I/1/L. Six of them give about 887 million possible codes.
+CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+CODE_LENGTH = 6
+
+# The two browsers that take part in the video call.
+ROLES = ("companion", "rider")
+
+
+class Room:
+    """One ride session: its code and the browsers currently connected to it."""
+
+    def __init__(self, code: str):
+        self.code = code
+        # Maps a role ("companion" or "rider") to that browser's open WebSocket.
+        self.peers: dict[str, WebSocket] = {}
+
+    async def send_to_others(self, sender_role: str, text: str) -> None:
+        """Send a text message to every connected browser except the sender."""
+        # list(...) makes a copy, so it's safe if someone leaves while we loop.
+        for role, websocket in list(self.peers.items()):
+            if role == sender_role:
+                continue
+            try:
+                await websocket.send_text(text)
+            except Exception:
+                # That browser has just gone away. Its own handler cleans up.
+                pass
+
+
+# All rooms that exist right now, by code.
+rooms: dict[str, Room] = {}
+
+
+def new_code() -> str:
+    """Make a random room code such as "K7M2QX".
+
+    `secrets` is Python's module for unpredictable random values, so nobody can
+    guess the next code.
+    """
+    return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
+
+
+def create_room() -> Room:
+    """Create a room with a new code that is not already in use."""
+    code = new_code()
+    while code in rooms:
+        code = new_code()
+    room = Room(code)
+    rooms[code] = room
+    return room
+
+
+def get_room(code: str) -> Room | None:
+    """Find a room by its code (upper or lower case). None if it doesn't exist."""
+    return rooms.get(code.upper())

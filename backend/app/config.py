@@ -15,5 +15,8 @@ DATABASE_URL = os.getenv(
 )
 
 # Which web addresses (the frontend) are allowed to call this API from a
-# browser. Several values are separated by commas.
-FRONTEND_ORIGINS = os.getenv("FRONTEND_ORIGINS", "http://localhost:3000").split(",")
+# browser. Several values are separated by commas. The defaults cover the
+# normal dev server and the HTTPS one (see "HTTPS for phones" in the README).
+FRONTEND_ORIGINS = os.getenv(
+    "FRONTEND_ORIGINS", "http://localhost:3000,https://localhost:3000"
+).split(",")

@@ -26,7 +26,7 @@ _TODO (2–3 sentences each, in my own words):_
 
 _TODO:_
 
-- **WebRTC and signaling**
+- **WebRTC and signaling** _(draft, rewrite in my own words)_: the video and audio go directly from browser to browser with WebRTC, so no paid video service is needed and the server never sees or stores the video. Before the call, the two browsers must swap connection details (an offer, an answer and network routes called ICE candidates). Our FastAPI backend passes these along through a WebSocket "room" identified by a short code; it delivers the messages without reading them.
 - **Audio-first graceful degradation**
 - **Connection stats monitoring**
 - **Bluetooth GATT parsing (cadence and heart rate)**
@@ -90,13 +90,65 @@ ruff check . && ruff format --check . && pytest
 npm run lint && npm run typecheck && npm run build
 ```
 
+### Try a video call on one laptop
+
+1. Start the database, backend and frontend (Option B above).
+2. Open http://localhost:3000/staff and press **Create session**.
+3. Open the companion link in one tab and the rider link in another tab. Press **Join the ride** in both and allow the camera and microphone.
+4. Each tab should show the other tab's video. Both tabs use the same webcam, so you will see yourself twice.
+
 ### HTTPS for phones
 
-_TODO (Phase 1): mkcert or tunnel steps, needed for camera and Bluetooth on a phone._
+Browsers only allow the camera, microphone and Bluetooth on secure pages: `https://` addresses, or `localhost`. A phone reaches the laptop through its Wi-Fi address (like `192.168.1.23`), which is not `localhost`, so we need HTTPS with a certificate. [mkcert](https://github.com/FiloSottile/mkcert) makes certificates that your own devices can trust. The laptop and the phone must be on the same Wi-Fi.
+
+**One-time setup (macOS):**
+
+```bash
+brew install mkcert
+mkcert -install                      # creates your own small "certificate authority" and trusts it on the laptop
+ipconfig getifaddr en0               # prints the laptop's Wi-Fi address, e.g. 192.168.1.23
+mkdir certs                          # in the project folder (it's in .gitignore, never commit it)
+mkcert -cert-file certs/cert.pem -key-file certs/key.pem localhost 127.0.0.1 192.168.1.23
+```
+
+Replace `192.168.1.23` with your own address. If your Wi-Fi address changes, run the last command again.
+
+**Each time you test with a phone:**
+
+Backend (with HTTPS, reachable from other devices, and allowing the phone's page address):
+
+```bash
+cd backend
+source .venv/bin/activate
+FRONTEND_ORIGINS=https://localhost:3000,https://192.168.1.23:3000 \
+  uvicorn app.main:app --reload --host 0.0.0.0 \
+  --ssl-keyfile ../certs/key.pem --ssl-certfile ../certs/cert.pem
+```
+
+Frontend:
+
+```bash
+cd frontend
+npm run dev:https
+```
+
+Then open `https://localhost:3000/staff` on the laptop, create a session, and open the companion link on the phone (`https://192.168.1.23:3000/companion/CODE`).
+
+**Make the phone trust the certificate.** Run `mkcert -CAROOT` to find the folder with `rootCA.pem`, send that file to the phone (AirDrop or email), then:
+
+- **iPhone:** open the file and install the profile (Settings > Profile Downloaded), then turn it on in Settings > General > About > Certificate Trust Settings.
+- **Android:** Settings > Security > Encryption & credentials > Install a certificate > CA certificate.
+
+Quick alternative for a short test: on the phone, open `https://192.168.1.23:8000/health` and `https://192.168.1.23:3000` and accept the browser warning on each. Do the backend one first, otherwise the call page can't reach the backend.
+
+If the phone can't connect: check both devices are on the same Wi-Fi (guest networks often block devices from seeing each other), and that the macOS firewall allows incoming connections for Python and Node.
 
 ## 6. Limitations and next steps
 
-_TODO:_ TURN server (e.g. coturn) for real-world networks, clinical validation with real users, ethics approval, VR headset testing.
+- **TURN server.** The app uses a free public STUN server, which helps browsers find a direct route to each other. That works on most home Wi-Fi, but many hospital, care-home and mobile networks block direct routes. Real-world use would need a TURN server (e.g. coturn), which relays the video when no direct route exists.
+- **Rooms are kept in memory.** Restarting the backend forgets all open sessions. Sessions move to the database in a later phase.
+
+_TODO:_ clinical validation with real users, ethics approval, VR headset testing.
 
 ## 7. Disclaimer
 
