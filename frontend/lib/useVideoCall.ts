@@ -28,6 +28,7 @@ export type CallStatus =
   | "waiting" // in the room, the other person isn't there yet
   | "connecting" // both are in the room, the video call is being set up
   | "connected"
+  | "interrupted" // the video stopped arriving; the browser keeps trying
   | "disconnected"; // the link to our backend was lost
 
 // STUN server: a free public service that tells a browser its own public
@@ -60,6 +61,9 @@ const MEDIA: Record<Role, MediaStreamConstraints> = {
   rider: { video: { ...SMALL_VIDEO, facingMode: { ideal: "user" } }, audio: true },
 };
 
+// What staff filled in for this session. Both can be empty.
+export type Ride = { companionName: string; place: string };
+
 // The messages that travel through the room.
 type SignalMessage =
   | { type: "welcome"; others: Role[] }
@@ -73,6 +77,7 @@ export function useVideoCall(role: Role, code: string) {
   const [status, setStatus] = useState<CallStatus>("checking-room");
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [ride, setRide] = useState<Ride | null>(null);
   const [stats, setStats] = useState<CallStats | null>(null);
 
   // useEffect runs this once when the call screen appears. The function it
@@ -139,8 +144,10 @@ export function useVideoCall(role: Role, code: string) {
       };
 
       connection.onconnectionstatechange = () => {
-        if (connection.connectionState === "connected") {
-          setStatus("connected");
+        if (connection !== peer) return; // an old call that we already replaced
+        if (connection.connectionState === "connected") setStatus("connected");
+        if (["disconnected", "failed"].includes(connection.connectionState)) {
+          setStatus("interrupted");
         }
       };
 
@@ -207,6 +214,9 @@ export function useVideoCall(role: Role, code: string) {
           setStatus("room-not-found");
           return;
         }
+        const room = await response.json();
+        if (stopped) return;
+        setRide({ companionName: room.companion_name, place: room.place });
       } catch {
         if (!stopped) setStatus("disconnected");
         return;
@@ -259,5 +269,5 @@ export function useVideoCall(role: Role, code: string) {
     };
   }, [role, code]);
 
-  return { status, localStream, remoteStream, stats };
+  return { status, localStream, remoteStream, ride, stats };
 }

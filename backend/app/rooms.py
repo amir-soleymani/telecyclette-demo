@@ -25,8 +25,11 @@ ROLES = ("companion", "rider")
 class Room:
     """One ride session: its code and the browsers currently connected to it."""
 
-    def __init__(self, code: str):
+    def __init__(self, code: str, companion_name: str = "", place: str = ""):
         self.code = code
+        # Shown to the rider: "Riding with Marco along the river". May be empty.
+        self.companion_name = companion_name
+        self.place = place
         # Maps a role ("companion" or "rider") to that browser's open WebSocket.
         self.peers: dict[str, WebSocket] = {}
 
@@ -56,12 +59,12 @@ def new_code() -> str:
     return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
 
 
-def create_room() -> Room:
+def create_room(companion_name: str = "", place: str = "") -> Room:
     """Create a room with a new code that is not already in use."""
     code = new_code()
     while code in rooms:
         code = new_code()
-    room = Room(code)
+    room = Room(code, companion_name, place)
     rooms[code] = room
     return room
 

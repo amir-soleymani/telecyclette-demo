@@ -9,11 +9,20 @@ import { apiUrl } from "@/lib/api";
 export default function CreateSession() {
   const [code, setCode] = useState<string | null>(null);
   const [error, setError] = useState(false);
+  const [companionName, setCompanionName] = useState("");
+  const [place, setPlace] = useState("");
 
-  async function createSession() {
+  async function createSession(event: React.FormEvent) {
+    event.preventDefault(); // stop the browser from reloading the page
     setError(false);
     try {
-      const response = await fetch(`${apiUrl()}/rooms`, { method: "POST" });
+      const response = await fetch(`${apiUrl()}/rooms`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ companion_name: companionName, place }),
+      });
+      // fetch only fails by itself when the server can't be reached.
+      if (!response.ok) throw new Error(`The backend answered ${response.status}`);
       const body = await response.json();
       setCode(body.code);
     } catch {
@@ -23,20 +32,35 @@ export default function CreateSession() {
 
   if (code === null) {
     return (
-      <div className="flex flex-col items-start gap-4">
+      <form onSubmit={createSession} className="flex flex-col items-start gap-6">
+        <p className="text-lg">
+          The rider sees these words at the top of their screen, for example &ldquo;Riding with
+          Marco along the river&rdquo;. You can leave them empty.
+        </p>
+        <TextField
+          label="Companion's first name"
+          value={companionName}
+          onChange={setCompanionName}
+          maxLength={30}
+        />
+        <TextField
+          label="Where they ride (for example: along the river)"
+          value={place}
+          onChange={setPlace}
+          maxLength={40}
+        />
         <button
-          type="button"
-          onClick={createSession}
+          type="submit"
           className="rounded-xl bg-blue-800 px-8 py-4 text-xl font-semibold text-white hover:bg-blue-900 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-blue-800"
         >
           Create session
         </button>
         {error && (
           <p role="alert" className="text-lg text-red-800">
-            Could not reach the backend. Is it running?
+            Could not create the session. Is the backend running?
           </p>
         )}
-      </div>
+      </form>
     );
   }
 
@@ -54,6 +78,28 @@ export default function CreateSession() {
       <SessionLink title="Companion (open on the phone)" href={companionLink} />
       <SessionLink title="Rider (open on the screen next to the bike)" href={riderLink} />
     </div>
+  );
+}
+
+type TextFieldProps = {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  maxLength: number; // the backend refuses longer text
+};
+
+function TextField({ label, value, onChange, maxLength }: TextFieldProps) {
+  return (
+    <label className="flex w-full max-w-md flex-col gap-2 text-lg">
+      {label}
+      <input
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        maxLength={maxLength}
+        autoComplete="off"
+        className="rounded-lg border-2 border-gray-900 px-4 py-3 text-xl"
+      />
+    </label>
   );
 }
 

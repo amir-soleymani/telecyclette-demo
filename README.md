@@ -19,7 +19,15 @@ _TODO (2–3 sentences each, in my own words):_
 - **Perceived exertion over heart rate (beta-blockers)**
 - **Stop criteria (red-flag checklist)**
 - **Mood check before and after**
-- **Cognitive-accessibility principles**
+- **Cognitive-accessibility principles** _(draft, rewrite in my own words)_: the design rules for the rider's screen, and why each one is there.
+  - _One thing at a time, same layout every ride:_ fewer choices and no surprises make a screen easier to use with memory or attention problems.
+  - _Joins by itself:_ the rider never has to type a code or find a button to start.
+  - _Always says who and where ("Riding with Marco along the river"):_ a constant reminder helps someone who loses track of what is happening.
+  - _Calm messages without technical words:_ an error text can worry or confuse; the rider only needs to know what to do, even if that is nothing.
+  - _Text of at least 24 px and 7:1 contrast (WCAG AAA):_ readable with low vision and from the seat of a bike.
+  - _Buttons of at least 72 px:_ easier to hit with a tremor or stiff hands.
+  - _Read aloud button:_ helps people who find reading hard or don't have their glasses on.
+  - _No animations:_ movement can distract, or cause dizziness.
 - **Privacy by design**
 
 ## 4. Technical design decisions
@@ -30,7 +38,7 @@ _TODO:_
 - **Audio-first graceful degradation**
 - **Connection stats monitoring**
 - **Bluetooth GATT parsing (cadence and heart rate)**
-- **Accessibility testing in CI**
+- **Accessibility testing in CI** _(draft, rewrite in my own words)_: Playwright opens each page in a real browser and axe-core checks it against the WCAG 2.2 AA rules that a program can test. The rider's screen also has to pass our stricter rules (7:1 contrast, 72 px buttons, 24 px text, no scrolling). A violation makes CI fail. Automatic checks find only part of the problems, so testing with real users would still be needed.
 
 ## 5. How to run it
 
@@ -88,13 +96,17 @@ ruff check . && ruff format --check . && pytest
 
 # frontend/
 npm run lint && npm run typecheck && npm run build
+
+# frontend/, browser tests (needs the backend's .venv from Option B).
+# The first time, download the test browser: npx playwright install chromium
+npm run e2e
 ```
 
 ### Try a video call on one laptop
 
 1. Start the database, backend and frontend (Option B above).
 2. Open http://localhost:3000/staff and press **Create session**.
-3. Open the companion link in one tab and the rider link in another tab. Press **Join the ride** in both and allow the camera and microphone.
+3. Open the rider link in one tab: it joins by itself. Open the companion link in another tab and press **Join the ride**. Allow the camera and microphone in both.
 4. Each tab should show the other tab's video. Both tabs use the same webcam, so you will see yourself twice.
 
 ### HTTPS for phones

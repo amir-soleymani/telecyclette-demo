@@ -40,7 +40,29 @@ def test_get_room_works_with_lower_case_code():
     response = client.get(f"/rooms/{code.lower()}")
 
     assert response.status_code == 200
-    assert response.json() == {"code": code, "connected": []}
+    assert response.json() == {
+        "code": code,
+        "connected": [],
+        "companion_name": "",
+        "place": "",
+    }
+
+
+def test_room_remembers_the_companion_and_place():
+    details = {"companion_name": " Marco ", "place": "along the river"}
+    code = client.post("/rooms", json=details).json()["code"]
+
+    room = client.get(f"/rooms/{code}").json()
+
+    assert room["companion_name"] == "Marco"  # spaces around the name are removed
+    assert room["place"] == "along the river"
+
+
+def test_too_long_name_is_refused():
+    response = client.post("/rooms", json={"companion_name": "x" * 31})
+
+    # 422 is the HTTP status code for "I understand the request, but the data is wrong".
+    assert response.status_code == 422
 
 
 def test_get_unknown_room_returns_404():

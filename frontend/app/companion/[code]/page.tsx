@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import CallScreen from "@/components/CallScreen";
+import CompanionScreen from "@/components/CompanionScreen";
 
 // The companion's page, e.g. /companion/K7M2QX. The folder name [code] makes
 // that part of the address a variable called "code" (a "dynamic segment").
@@ -9,7 +9,7 @@ export default function CompanionPage({ params }: PageProps<"/companion/[code]">
   return (
     <Suspense fallback={<p className="p-6 text-xl">Loading…</p>}>
       {params.then(({ code }) => (
-        <CallScreen role="companion" code={code.toUpperCase()} />
+        <CompanionScreen code={code.toUpperCase()} />
       ))}
     </Suspense>
   );

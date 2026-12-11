@@ -20,6 +20,12 @@ export type CallStats = {
   sentKbps: number | null;
   limitedBy: string | null; // why the quality was lowered: none, cpu, bandwidth, other
 
+  // The sound we receive from the other person.
+  audioLossPercent: number | null; // sound packets that never arrived
+  audioJitterMs: number | null;
+  audioConcealedPercent: number | null; // sound the browser had to invent to fill gaps
+  audioLevel: number | null; // how loud it is now, from 0 (silent) to 100
+
   // The network between the two devices.
   roundTripMs: number | null; // time for a message to go there and back
   route: string | null; // "host > host" means a direct route on the same Wi-Fi
@@ -35,6 +41,10 @@ export type Totals = {
   bufferDelay: number;
   bufferCount: number;
   bytesSent: number;
+  audioPacketsReceived: number;
+  audioPacketsLost: number;
+  audioSamples: number;
+  audioSamplesConcealed: number;
 };
 
 // The report fields we read. All are optional: browsers differ.
@@ -56,6 +66,10 @@ type Report = {
   jitter?: number;
   jitterBufferDelay?: number;
   jitterBufferEmittedCount?: number;
+  audioLevel?: number;
+  totalSamplesReceived?: number;
+  concealedSamples?: number;
+  silentConcealedSamples?: number;
   qualityLimitationReason?: string;
   currentRoundTripTime?: number;
   localCandidateId?: string;
@@ -76,6 +90,11 @@ function round(value?: number): number | null {
   return value === undefined ? null : Math.round(value);
 }
 
+// The part as a percentage of the whole, with one decimal.
+function percent(part: number, whole: number): number | null {
+  return whole > 0 ? Math.round((part / whole) * 1000) / 10 : null;
+}
+
 export async function readCallStats(
   peer: RTCPeerConnection,
   previous: Totals | null,
@@ -85,6 +104,7 @@ export async function readCallStats(
   const all = [...reports.values()];
 
   const incoming = all.find((r) => r.type === "inbound-rtp" && r.kind === "video");
+  const incomingAudio = all.find((r) => r.type === "inbound-rtp" && r.kind === "audio");
   const outgoing = all.find((r) => r.type === "outbound-rtp" && r.kind === "video");
 
   // A "candidate pair" is one possible route between the two devices. Several
@@ -106,6 +126,14 @@ export async function readCallStats(
     bufferDelay: incoming?.jitterBufferDelay ?? 0,
     bufferCount: incoming?.jitterBufferEmittedCount ?? 0,
     bytesSent: outgoing?.bytesSent ?? 0,
+    audioPacketsReceived: incomingAudio?.packetsReceived ?? 0,
+    audioPacketsLost: incomingAudio?.packetsLost ?? 0,
+    // Sound is made of thousands of tiny "samples" per second. When some are
+    // missing, the browser invents ("conceals") them, which can sound robotic.
+    // Gaps filled with plain silence are normal, so we leave those out.
+    audioSamples: incomingAudio?.totalSamplesReceived ?? 0,
+    audioSamplesConcealed:
+      (incomingAudio?.concealedSamples ?? 0) - (incomingAudio?.silentConcealedSamples ?? 0),
   };
 
   // What changed since the previous check (nothing to compare the first time).
@@ -113,6 +141,8 @@ export async function readCallStats(
   let sentKbps: number | null = null;
   let lossPercent: number | null = null;
   let bufferMs: number | null = null;
+  let audioLossPercent: number | null = null;
+  let audioConcealedPercent: number | null = null;
   if (previous) {
     const milliseconds = totals.time - previous.time;
     // bytes x 8 = bits, and bits per millisecond = kilobits per second.
@@ -124,7 +154,16 @@ export async function readCallStats(
     // A late packet can first count as lost and then arrive, so never go below 0.
     const lost = Math.max(0, totals.packetsLost - previous.packetsLost);
     const expected = lost + totals.packetsReceived - previous.packetsReceived;
-    if (expected > 0) lossPercent = Math.round((lost / expected) * 1000) / 10;
+    lossPercent = percent(lost, expected);
+
+    const audioLost = Math.max(0, totals.audioPacketsLost - previous.audioPacketsLost);
+    const audioExpected =
+      audioLost + totals.audioPacketsReceived - previous.audioPacketsReceived;
+    audioLossPercent = percent(audioLost, audioExpected);
+    audioConcealedPercent = percent(
+      Math.max(0, totals.audioSamplesConcealed - previous.audioSamplesConcealed),
+      totals.audioSamples - previous.audioSamples,
+    );
 
     const shown = totals.bufferCount - previous.bufferCount;
     if (shown > 0) bufferMs = toMs((totals.bufferDelay - previous.bufferDelay) / shown);
@@ -143,6 +182,13 @@ export async function readCallStats(
       sentFps: round(outgoing?.framesPerSecond),
       sentKbps,
       limitedBy: outgoing?.qualityLimitationReason ?? null,
+      audioLossPercent,
+      audioJitterMs: toMs(incomingAudio?.jitter),
+      audioConcealedPercent,
+      audioLevel:
+        incomingAudio?.audioLevel === undefined
+          ? null
+          : Math.round(incomingAudio.audioLevel * 100),
       roundTripMs: toMs(pair?.currentRoundTripTime),
       route: localType && remoteType ? `${localType} > ${remoteType}` : null,
     },

@@ -8,6 +8,7 @@ import json
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, ConfigDict, Field
 
 from app import rooms
 from app.config import FRONTEND_ORIGINS
@@ -38,13 +39,28 @@ def health() -> dict:
     }
 
 
+class NewRoom(BaseModel):
+    """What staff can fill in for a new session.
+
+    Pydantic (part of FastAPI) checks the data for us: text that is too long is
+    refused, and spaces around it are removed. Both fields are optional. We ask
+    for a first name only, because the app should hold little personal data.
+    """
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    companion_name: str = Field(default="", max_length=30)
+    place: str = Field(default="", max_length=40)
+
+
 @app.post("/rooms", status_code=201)
-def create_room() -> dict:
+def create_room(details: NewRoom | None = None) -> dict:
     """Staff create a new ride session and get its room code back.
 
     201 is the HTTP status code for "Created".
     """
-    room = rooms.create_room()
+    details = details or NewRoom()
+    room = rooms.create_room(details.companion_name, details.place)
     return {"code": room.code}
 
 
@@ -55,7 +71,12 @@ def get_room(code: str) -> dict:
     if room is None:
         # 404 is the HTTP status code for "Not Found".
         raise HTTPException(status_code=404, detail="Room not found")
-    return {"code": room.code, "connected": list(room.peers)}
+    return {
+        "code": room.code,
+        "connected": list(room.peers),
+        "companion_name": room.companion_name,
+        "place": room.place,
+    }
 
 
 @app.websocket("/rooms/{code}/ws")

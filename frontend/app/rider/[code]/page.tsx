@@ -1,12 +1,12 @@
 import { Suspense } from "react";
-import CallScreen from "@/components/CallScreen";
+import RiderScreen from "@/components/RiderScreen";
 
 // The rider's page, e.g. /rider/K7M2QX. Works like the companion page.
 export default function RiderPage({ params }: PageProps<"/rider/[code]">) {
   return (
-    <Suspense fallback={<p className="p-6 text-xl">Loading…</p>}>
+    <Suspense fallback={<p className="p-6 text-3xl">Getting your ride ready.</p>}>
       {params.then(({ code }) => (
-        <CallScreen role="rider" code={code.toUpperCase()} />
+        <RiderScreen code={code.toUpperCase()} />
       ))}
     </Suspense>
   );

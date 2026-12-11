@@ -1,0 +1,137 @@
+"use client";
+
+import { useCallback, useState } from "react";
+import VideoView from "@/components/VideoView";
+import { readAloud } from "@/lib/readAloud";
+import { useVideoCall, type CallStatus } from "@/lib/useVideoCall";
+
+// The calm message for each situation, or null when the ride is going well.
+// Rules: short sentences, no technical words, and always say what to do, even
+// if that is "nothing".
+function calmMessage(status: CallStatus, name: string): string | null {
+  switch (status) {
+    case "checking-room":
+    case "starting-camera":
+      return "Getting your ride ready.";
+    case "waiting":
+      return `Waiting for ${name}. You don't need to do anything.`;
+    case "connecting":
+      return `${name} is joining you now.`;
+    case "connected":
+      return null;
+    case "interrupted":
+      return "The picture has paused. Please wait a moment.";
+    case "room-not-found":
+      return "This ride is not open. Please ask a helper.";
+    case "camera-error":
+      return "The camera is not on yet. Please ask a helper.";
+    case "disconnected":
+      return "The ride has paused. Press the button to go back to it.";
+  }
+}
+
+// Situations that don't solve themselves, so we offer one clear button.
+const CAN_TRY_AGAIN: CallStatus[] = ["camera-error", "disconnected"];
+
+const focusRing =
+  "focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-white";
+
+// The older person's screen (design rules in PLAN.md 4.4). It joins by itself
+// and has the same layout all the time: who they ride with at the top, the
+// video or one message in the middle, buttons at the bottom.
+export default function RiderScreen({ code }: { code: string }) {
+  const { status, remoteStream, ride } = useVideoCall("rider", code);
+
+  // Some browsers refuse to play sound until the person has touched the page.
+  // Then this holds the function that starts the video, and we show a button.
+  const [startVideo, setStartVideo] = useState<(() => void) | null>(null);
+  // React treats a plain function given to setState as "calculate the new value
+  // with this", so we wrap it in another function to store it.
+  const onPlayBlocked = useCallback((play: () => void) => setStartVideo(() => play), []);
+
+  const name = ride?.companionName || "your companion";
+  const title = `Riding with ${name}${ride?.place ? ` ${ride.place}` : ""}`;
+  const soundBlocked = status === "connected" && startVideo !== null;
+
+  // At the start of a sentence, "your companion" needs a capital letter.
+  const rawMessage = soundBlocked
+    ? `${name} is here. Press the button to begin.`
+    : calmMessage(status, name);
+  const message = rawMessage && rawMessage[0].toUpperCase() + rawMessage.slice(1);
+
+  return (
+    <main className="flex h-dvh flex-col bg-black text-white">
+      <header className="flex items-center gap-4 p-4">
+        {/* The first letter of the name, until we have photos (a later phase). */}
+        {ride?.companionName && (
+          <span
+            aria-hidden="true"
+            className="flex size-18 shrink-0 items-center justify-center rounded-full bg-white text-4xl font-bold text-black"
+          >
+            {ride.companionName[0].toUpperCase()}
+          </span>
+        )}
+        <h1 className="text-3xl font-bold wrap-anywhere sm:text-4xl">{title}</h1>
+      </header>
+
+      <div className="relative min-h-0 flex-1">
+        <VideoView
+          stream={remoteStream}
+          label={`Live video from ${name}`}
+          showWhole
+          onPlayBlocked={onPlayBlocked}
+          className="absolute inset-0 h-full w-full"
+        />
+        {message && (
+          <div className="absolute inset-0 flex overflow-auto bg-black p-6">
+            <p className="m-auto max-w-3xl text-center text-4xl leading-snug font-semibold sm:text-5xl">
+              {message}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Screen readers announce this text each time it changes. It is always on
+          the page, because a region that appears later may not be announced. */}
+      <p role="status" className="sr-only">
+        {message ?? `${name} is here with you.`}
+      </p>
+
+      <footer className="flex flex-wrap items-center justify-center gap-6 p-4">
+        {soundBlocked && (
+          <MainButton
+            onClick={() => {
+              startVideo();
+              setStartVideo(null);
+            }}
+          >
+            Begin
+          </MainButton>
+        )}
+        {CAN_TRY_AGAIN.includes(status) && (
+          <MainButton onClick={() => window.location.reload()}>Try again</MainButton>
+        )}
+        <button
+          type="button"
+          onClick={() => readAloud(message ? `${title}. ${message}` : title)}
+          className={`min-h-18 rounded-xl border-4 border-white px-8 text-2xl font-semibold text-white ${focusRing}`}
+        >
+          Read aloud
+        </button>
+      </footer>
+    </main>
+  );
+}
+
+// The one important button. min-h-18 is 72 pixels: easier to hit with a tremor.
+function MainButton({ onClick, children }: { onClick: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`min-h-18 rounded-xl bg-white px-12 text-3xl font-bold text-black ${focusRing}`}
+    >
+      {children}
+    </button>
+  );
+}

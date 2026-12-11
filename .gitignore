@@ -5,6 +5,10 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
+# Playwright test output
+test-results/
+playwright-report/
+
 # Environment files with secrets (copy .env.example instead)
 .env
 .env.local
