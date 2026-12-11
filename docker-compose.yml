@@ -1,0 +1,53 @@
+# Runs the whole app with one command: docker compose up --build
+# Three "services" (containers): the database, the backend and the frontend.
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ridealong
+      POSTGRES_PASSWORD: ridealong # Development only. Never use this password for real.
+      POSTGRES_DB: ridealong
+    ports:
+      - "5432:5432"
+    volumes:
+      # A named volume keeps the data when the container is stopped.
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # Docker runs this every few seconds to know when Postgres is ready.
+      test: ["CMD-SHELL", "pg_isready -U ridealong -d ridealong"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      # Inside Docker, the database is reached by its service name "db".
+      DATABASE_URL: postgresql+psycopg://ridealong:ridealong@db:5432/ridealong
+      FRONTEND_ORIGINS: http://localhost:3000
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # The image has no curl, so we use a one-line Python request instead.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # The browser runs on your computer, so it reaches the backend via localhost.
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  db-data:

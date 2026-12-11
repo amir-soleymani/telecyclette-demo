@@ -1,0 +1,5 @@
+# Extra tools for development and CI only (not needed in production).
+-r requirements.txt
+pytest==9.2.0
+httpx2==2.18.1
+ruff==0.17.7

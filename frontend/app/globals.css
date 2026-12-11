@@ -1,0 +1,12 @@
+/* Loads Tailwind CSS: this one line gives us all its utility classes. */
+@import "tailwindcss";
+
+/* One plain sans-serif font everywhere (accessibility rule in PLAN.md 4.4).
+   System fonts load instantly and need no download. */
+@theme {
+  --font-sans: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+body {
+  font-family: var(--font-sans);
+}

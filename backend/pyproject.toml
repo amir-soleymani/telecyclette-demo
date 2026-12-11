@@ -1,0 +1,12 @@
+# Settings for the Python tools we use (ruff for linting, pytest for tests).
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F: common errors and style, I: sorted imports, B: likely bugs.
+select = ["E", "F", "I", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

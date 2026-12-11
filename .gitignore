@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Environment files with secrets (copy .env.example instead)
+.env
+.env.local
+
+# Local HTTPS certificates (mkcert)
+*.pem
+
+# Editors and OS
+.DS_Store
+.vscode/
+.idea/
