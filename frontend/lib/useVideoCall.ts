@@ -18,7 +18,13 @@ import { useEffect, useState } from "react";
 import { apiUrl, websocketUrl } from "@/lib/api";
 import { readCallStats, type CallStats, type Totals } from "@/lib/callStats";
 
+// The two people in the video call.
 export type Role = "companion" | "rider";
+// Everyone who can be in the room. Staff only send the cadence (see useStaffRoom.ts).
+type RoomRole = Role | "staff";
+
+// The person at the other end of the call.
+const PARTNER: Record<Role, Role> = { companion: "rider", rider: "companion" };
 
 export type CallStatus =
   | "checking-room"
@@ -66,9 +72,10 @@ export type Ride = { companionName: string; place: string };
 
 // The messages that travel through the room.
 type SignalMessage =
-  | { type: "welcome"; others: Role[] }
-  | { type: "peer-joined"; role: Role }
-  | { type: "peer-left"; role: Role }
+  | { type: "welcome"; others: RoomRole[] }
+  | { type: "peer-joined"; role: RoomRole }
+  | { type: "peer-left"; role: RoomRole }
+  | { type: "cadence"; rpm: number } // from staff: the rider's pedaling speed
   | { type: "offer"; description: RTCSessionDescriptionInit }
   | { type: "answer"; description: RTCSessionDescriptionInit }
   | { type: "ice-candidate"; candidate: RTCIceCandidateInit };
@@ -79,6 +86,8 @@ export function useVideoCall(role: Role, code: string) {
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [ride, setRide] = useState<Ride | null>(null);
   const [stats, setStats] = useState<CallStats | null>(null);
+  // The rider's pedaling speed in rpm, or null when staff aren't sending it.
+  const [cadence, setCadence] = useState<number | null>(null);
 
   // useEffect runs this once when the call screen appears. The function it
   // returns at the end runs when the screen goes away, to clean everything up.
@@ -162,19 +171,24 @@ export function useVideoCall(role: Role, code: string) {
       send({ type: "offer", description: connection.localDescription!.toJSON() });
     }
 
+    const partner = PARTNER[role];
+
     async function handleMessage(message: SignalMessage) {
       switch (message.type) {
         case "welcome":
           // We just joined the room. Is the other person already here?
-          if (message.others.length === 0) {
-            setStatus("waiting");
-          } else {
+          // (Staff may be here too, but they are not part of the call.)
+          if (message.others.includes(partner)) {
             setStatus("connecting");
             if (role === "companion") await sendOffer();
+          } else {
+            setStatus("waiting");
           }
           break;
 
         case "peer-joined":
+          // Staff arriving must not disturb the call.
+          if (message.role !== partner) break;
           // The other person arrived (or reloaded their page): start over.
           setStatus("connecting");
           if (role === "companion") await sendOffer();
@@ -182,8 +196,17 @@ export function useVideoCall(role: Role, code: string) {
           break;
 
         case "peer-left":
+          if (message.role === "staff") {
+            setCadence(null); // nobody is sending the cadence any more
+            break;
+          }
+          if (message.role !== partner) break;
           closePeer();
           setStatus("waiting");
+          break;
+
+        case "cadence":
+          setCadence(message.rpm);
           break;
 
         case "offer": {
@@ -253,6 +276,7 @@ export function useVideoCall(role: Role, code: string) {
       socket.onclose = () => {
         if (stopped) return;
         closePeer();
+        setCadence(null);
         setStatus("disconnected");
       };
     }
@@ -269,5 +293,5 @@ export function useVideoCall(role: Role, code: string) {
     };
   }, [role, code]);
 
-  return { status, localStream, remoteStream, ride, stats };
+  return { status, localStream, remoteStream, ride, stats, cadence };
 }

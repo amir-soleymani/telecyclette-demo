@@ -30,6 +30,10 @@ function calmMessage(status: CallStatus, name: string): string | null {
   }
 }
 
+// Above this cadence (in rpm) we count it as pedaling. A little above 0, so a
+// pedal nudged by a foot doesn't light the glow.
+const PEDALING_RPM = 10;
+
 // Situations that don't solve themselves, so we offer one clear button.
 const CAN_TRY_AGAIN: CallStatus[] = ["camera-error", "disconnected"];
 
@@ -40,7 +44,8 @@ const focusRing =
 // and has the same layout all the time: who they ride with at the top, the
 // video or one message in the middle, buttons at the bottom.
 export default function RiderScreen({ code }: { code: string }) {
-  const { status, remoteStream, ride } = useVideoCall("rider", code);
+  const { status, remoteStream, ride, cadence } = useVideoCall("rider", code);
+  const pedaling = cadence !== null && cadence > PEDALING_RPM;
 
   // Some browsers refuse to play sound until the person has touched the page.
   // Then this holds the function that starts the video, and we show a button.
@@ -89,6 +94,16 @@ export default function RiderScreen({ code }: { code: string }) {
             </p>
           </div>
         )}
+        {/* Gentle feedback while the rider pedals: a soft green glow around the
+            video. No numbers or scores, so it never feels like a race. It fades in
+            and out over 2 seconds ("transition"), or at once for people who asked
+            their device for less motion ("motion-reduce"). aria-hidden: it is only
+            decoration, so screen readers say nothing about it. */}
+        <div
+          aria-hidden="true"
+          data-testid="pedaling-glow"
+          className={`pointer-events-none absolute inset-0 shadow-[inset_0_0_64px_16px_rgb(134_239_172/0.7)] transition-opacity duration-2000 motion-reduce:transition-none ${pedaling ? "opacity-100" : "opacity-0"}`}
+        />
       </div>
 
       {/* Screen readers announce this text each time it changes. It is always on

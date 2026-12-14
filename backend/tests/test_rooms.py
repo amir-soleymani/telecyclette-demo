@@ -123,3 +123,28 @@ def test_rejoining_replaces_the_old_connection():
 
             # The room still has exactly one rider: the new one.
             assert list(rooms.get_room(code).peers) == ["rider"]
+
+
+def test_staff_joins_and_its_cadence_reaches_companion_and_rider():
+    code = create_room_code()
+
+    with client.websocket_connect(f"/rooms/{code}/ws?role=companion") as companion:
+        companion.receive_json()  # welcome
+        with client.websocket_connect(f"/rooms/{code}/ws?role=rider") as rider:
+            rider.receive_json()  # welcome
+            companion.receive_json()  # peer-joined: rider
+
+            with client.websocket_connect(f"/rooms/{code}/ws?role=staff") as staff:
+                # Staff learns who is already here; the others learn staff arrived.
+                assert staff.receive_json() == {"type": "welcome", "others": ["companion", "rider"]}
+                assert companion.receive_json() == {"type": "peer-joined", "role": "staff"}
+                assert rider.receive_json() == {"type": "peer-joined", "role": "staff"}
+
+                # The cadence goes to both call screens.
+                staff.send_json({"type": "cadence", "rpm": 62})
+                assert companion.receive_json() == {"type": "cadence", "rpm": 62}
+                assert rider.receive_json() == {"type": "cadence", "rpm": 62}
+
+            # When staff leaves, the others are told, and the call partners stay in the room.
+            assert companion.receive_json() == {"type": "peer-left", "role": "staff"}
+            assert sorted(rooms.get_room(code).peers) == ["companion", "rider"]

@@ -27,7 +27,8 @@ _TODO (2–3 sentences each, in my own words):_
   - _Text of at least 24 px and 7:1 contrast (WCAG AAA):_ readable with low vision and from the seat of a bike.
   - _Buttons of at least 72 px:_ easier to hit with a tremor or stiff hands.
   - _Read aloud button:_ helps people who find reading hard or don't have their glasses on.
-  - _No animations:_ movement can distract, or cause dizziness.
+  - _No animations:_ movement can distract, or cause dizziness. The one exception is the soft glow while pedaling, which fades in and out slowly over 2 seconds, and at once on devices set to "reduce motion".
+  - _Gentle pedaling feedback, no numbers:_ a soft glow around the video while the rider pedals. No speed, score or target, so the ride never feels like a test or a race. The companion sees the number and can encourage them in person.
 - **Privacy by design**
 
 ## 4. Technical design decisions
@@ -37,7 +38,7 @@ _TODO:_
 - **WebRTC and signaling** _(draft, rewrite in my own words)_: the video and audio go directly from browser to browser with WebRTC, so no paid video service is needed and the server never sees or stores the video. Before the call, the two browsers must swap connection details (an offer, an answer and network routes called ICE candidates). Our FastAPI backend passes these along through a WebSocket "room" identified by a short code; it delivers the messages without reading them.
 - **Audio-first graceful degradation**
 - **Connection stats monitoring**
-- **Bluetooth GATT parsing (cadence and heart rate)**
+- **Bluetooth GATT parsing (cadence and heart rate)** _(draft, rewrite in my own words)_: the cadence sensor speaks the standard Bluetooth "Cycling Speed and Cadence" profile (service `0x1816`). The staff laptop connects to it with Web Bluetooth (Chrome or Edge) and listens to the "CSC Measurement" value (`0x2A5B`). The sensor doesn't send rpm: it sends a running count of pedal turns and the time of the last turn (in 1/1024 s). We work out rpm from how much both grew since the previous message, allowing for the 16-bit counters starting again from 0, and show 0 when no new turn arrives for 3 seconds. The parsing is in small pure functions (`frontend/lib/cadence.ts`) with tests that feed them hand-made byte messages. The sensor connects to the staff laptop rather than the rider's screen, so the rider never has to deal with pairing. Staff then send the value through the session's room once per second.
 - **Accessibility testing in CI** _(draft, rewrite in my own words)_: Playwright opens each page in a real browser and axe-core checks it against the WCAG 2.2 AA rules that a program can test. The rider's screen also has to pass our stricter rules (7:1 contrast, 72 px buttons, 24 px text, no scrolling). A violation makes CI fail. Automatic checks find only part of the problems, so testing with real users would still be needed.
 
 ## 5. How to run it
@@ -108,6 +109,13 @@ npm run e2e
 2. Open http://localhost:3000/staff and press **Create session**.
 3. Open the rider link in one tab: it joins by itself. Open the companion link in another tab and press **Join the ride**. Allow the camera and microphone in both.
 4. Each tab should show the other tab's video. Both tabs use the same webcam, so you will see yourself twice.
+
+### Try the cadence (no sensor needed)
+
+1. Start a call as above, from **Create session** on http://localhost:3000/staff. The staff tab now shows the session and a **Pedaling speed** panel.
+2. Keep **Simulator** chosen and move the slider (or press the Up and Down arrow keys) to, say, 60 rpm. The number moves there smoothly, with a little wobble like real pedaling.
+3. The companion tab shows "Rider's pedaling: 60 rpm". The rider tab shows a soft green glow around the video while the speed is above 10 rpm, and no number.
+4. With a real sensor: choose **Bluetooth sensor**, turn the pedals to wake the sensor, press **Connect cadence sensor** and pick it from the browser's list. This needs Chrome or Edge, on `localhost` or HTTPS.
 
 ### HTTPS for phones
 

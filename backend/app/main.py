@@ -93,6 +93,9 @@ async def room_socket(websocket: WebSocket, code: str, role: str) -> None:
     browser in the room without opening it. The video itself never passes
     through the backend; it goes straight from browser to browser.
 
+    The staff page joins the same room to send the rider's cadence, as
+    {"type": "cadence", "rpm": 62}. The backend passes it on like any other message.
+
     The role comes from the address, e.g. /rooms/K7M2QX/ws?role=rider
     """
     room = rooms.get_room(code)

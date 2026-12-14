@@ -1,0 +1,241 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { bluetoothIsAvailable, connectCadenceSensor, type SensorConnection } from "@/lib/bluetooth";
+import {
+  nextSimulatedRpm,
+  sensorRpm,
+  START_STATE,
+  updateSensorState,
+  type SensorState,
+} from "@/lib/cadence";
+import { useStaffRoom, type StaffRoomStatus } from "@/lib/useStaffRoom";
+
+type Source = "simulator" | "bluetooth";
+type SensorStatus = "not-connected" | "connecting" | "connected" | "lost" | "failed";
+
+const MAX_RPM = 120;
+const RPM_STEP = 5;
+
+const ROOM_TEXT: Record<StaffRoomStatus, string> = {
+  connecting: "Connecting to the session…",
+  connected: "Sending the pedaling speed to the companion and the rider.",
+  "room-not-found": "This session code doesn't exist. Please create a new session.",
+  disconnected: "The connection to the session was lost. Please reload the page.",
+};
+
+// Where the rider's pedaling speed comes from, and what it is right now. The
+// staff laptop sits next to the bike, so the sensor connects to it (this keeps
+// the rider's screen simple). The value is sent to the companion and the rider.
+export default function CadencePanel({ code }: { code: string }) {
+  const [source, setSource] = useState<Source>("simulator");
+  const [rpm, setRpm] = useState(0); // what is shown and sent
+  const [target, setTarget] = useState(0); // the simulator's slider
+  const [sensorStatus, setSensorStatus] = useState<SensorStatus>("not-connected");
+  const [sensorName, setSensorName] = useState("");
+
+  // Refs hold things the timers and Bluetooth events need, without re-rendering.
+  const sensorState = useRef<SensorState>(START_STATE);
+  const sensor = useRef<SensorConnection | null>(null);
+
+  const roomStatus = useStaffRoom(code, rpm);
+
+  // Once per second, work out the cadence to show.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (source === "simulator") {
+        setRpm((current) => nextSimulatedRpm(current, target));
+      } else {
+        // Drops to 0 when the sensor has reported no pedal turn for a while.
+        setRpm(sensorRpm(sensorState.current, Date.now()));
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [source, target]);
+
+  // Simulator: the Up and Down arrow keys change the speed from anywhere on
+  // the page. Not while a form field has focus, because the slider and the
+  // radio buttons use the arrow keys themselves.
+  useEffect(() => {
+    if (source !== "simulator") return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.target instanceof HTMLInputElement) return;
+      const change = { ArrowUp: RPM_STEP, ArrowDown: -RPM_STEP }[event.key];
+      if (change === undefined) return;
+      event.preventDefault(); // don't scroll the page
+      setTarget((current) => Math.min(MAX_RPM, Math.max(0, current + change)));
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [source]);
+
+  // Hang up on the sensor when the page closes.
+  useEffect(() => () => sensor.current?.disconnect(), []);
+
+  function disconnectSensor() {
+    sensor.current?.disconnect();
+    sensor.current = null;
+    sensorState.current = START_STATE;
+    setSensorStatus("not-connected");
+  }
+
+  function chooseSource(newSource: Source) {
+    if (newSource === "simulator") disconnectSensor();
+    setSource(newSource);
+  }
+
+  async function connectSensor() {
+    disconnectSensor();
+    setSensorStatus("connecting");
+    try {
+      sensor.current = await connectCadenceSensor(
+        (data) => {
+          const now = Date.now();
+          sensorState.current = updateSensorState(sensorState.current, data, now);
+          setRpm(sensorRpm(sensorState.current, now));
+        },
+        () => {
+          sensor.current = null;
+          setSensorStatus("lost");
+        },
+      );
+      setSensorName(sensor.current.name);
+      setSensorStatus("connected");
+    } catch (error) {
+      // Also happens when staff close the browser's device list without choosing.
+      console.warn("Could not connect the cadence sensor:", error);
+      setSensorStatus("failed");
+    }
+  }
+
+  return (
+    <section aria-labelledby="cadence-heading" className="flex flex-col gap-6">
+      <h2 id="cadence-heading" className="text-2xl font-bold">
+        Pedaling speed (cadence)
+      </h2>
+
+      <p role="status" className="text-lg">
+        {ROOM_TEXT[roomStatus]}
+      </p>
+
+      <p className="text-lg">
+        Now: <strong className="text-7xl font-bold tabular-nums">{rpm}</strong> rpm
+      </p>
+
+      <fieldset className="flex flex-col gap-2 text-lg">
+        <legend className="mb-2 font-semibold">Where the speed comes from</legend>
+        <SourceChoice value="simulator" chosen={source} onChoose={chooseSource}>
+          Simulator (for testing without a sensor)
+        </SourceChoice>
+        <SourceChoice value="bluetooth" chosen={source} onChoose={chooseSource}>
+          Bluetooth sensor
+        </SourceChoice>
+      </fieldset>
+
+      {source === "simulator" ? (
+        <div className="flex flex-col gap-2 text-lg">
+          <label className="flex flex-col gap-2">
+            Simulated speed: {target} rpm
+            <input
+              type="range"
+              min={0}
+              max={MAX_RPM}
+              step={RPM_STEP}
+              value={target}
+              onChange={(event) => setTarget(Number(event.target.value))}
+              className="w-full max-w-md accent-blue-800"
+            />
+          </label>
+          <p>Tip: the Up and Down arrow keys also change it.</p>
+        </div>
+      ) : (
+        <BluetoothControls
+          status={sensorStatus}
+          sensorName={sensorName}
+          onConnect={connectSensor}
+          onDisconnect={disconnectSensor}
+        />
+      )}
+    </section>
+  );
+}
+
+type SourceChoiceProps = {
+  value: Source;
+  chosen: Source;
+  onChoose: (source: Source) => void;
+  children: string;
+};
+
+function SourceChoice({ value, chosen, onChoose, children }: SourceChoiceProps) {
+  return (
+    <label className="flex items-center gap-3">
+      <input
+        type="radio"
+        name="cadence-source"
+        value={value}
+        checked={chosen === value}
+        onChange={() => onChoose(value)}
+        className="size-5 accent-blue-800"
+      />
+      {children}
+    </label>
+  );
+}
+
+const SENSOR_TEXT: Record<SensorStatus, string> = {
+  "not-connected": "No sensor connected. Wake the sensor by turning the pedals, then connect it.",
+  connecting: "Connecting to the sensor…",
+  connected: "", // filled in with the sensor's name below
+  lost: "The sensor was disconnected. Turn the pedals to wake it, then connect it again.",
+  failed: "Could not connect the sensor. Turn the pedals to wake it and try again.",
+};
+
+type BluetoothControlsProps = {
+  status: SensorStatus;
+  sensorName: string;
+  onConnect: () => void;
+  onDisconnect: () => void;
+};
+
+function BluetoothControls({
+  status,
+  sensorName,
+  onConnect,
+  onDisconnect,
+}: BluetoothControlsProps) {
+  // Only checked after staff chose "Bluetooth sensor", so always in the browser.
+  if (!bluetoothIsAvailable()) {
+    return (
+      <p className="text-lg">
+        Bluetooth sensors work in Chrome or Edge on a computer. Please open this page there, or use
+        the simulator.
+      </p>
+    );
+  }
+
+  const buttonClass =
+    "self-start rounded-xl bg-blue-800 px-8 py-4 text-xl font-semibold text-white hover:bg-blue-900 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-blue-800";
+
+  return (
+    <div className="flex flex-col gap-4 text-lg">
+      <p role="status">
+        {status === "connected" ? `Connected to ${sensorName}.` : SENSOR_TEXT[status]}
+      </p>
+      {status === "connected" ? (
+        <button type="button" onClick={onDisconnect} className={buttonClass}>
+          Disconnect sensor
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={onConnect}
+          disabled={status === "connecting"}
+          className={buttonClass}
+        >
+          Connect cadence sensor
+        </button>
+      )}
+    </div>
+  );
+}

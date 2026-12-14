@@ -51,7 +51,7 @@ export default function CompanionScreen({ code }: Props) {
 // The call itself. It is a separate component so the camera only turns on
 // after "Join" was pressed (the hook starts when this component appears).
 function Call({ code }: Props) {
-  const { status, localStream, remoteStream, stats } = useVideoCall("companion", code);
+  const { status, localStream, remoteStream, stats, cadence } = useVideoCall("companion", code);
 
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-black text-white">
@@ -76,6 +76,15 @@ function Call({ code }: Props) {
         <p role="status" className="rounded-lg bg-black/70 px-4 py-2 text-lg">
           Session {code}: {STATUS_TEXT[status]}
         </p>
+
+        {/* The rider's pedaling speed, sent by the staff laptop, so the companion can
+            encourage them. Outside role="status": it changes every second, and a
+            screen reader announcing it each time would drown everything else. */}
+        {cadence !== null && (
+          <p className="rounded-lg bg-black/70 px-4 py-2 text-2xl font-semibold">
+            Rider&rsquo;s pedaling: <span className="tabular-nums">{cadence}</span> rpm
+          </p>
+        )}
 
         {/* Technical details for testing, never shown to the rider. They are outside
             role="status" so screen readers don't announce them every 2 seconds. */}

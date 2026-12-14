@@ -18,8 +18,10 @@ from fastapi import WebSocket
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 CODE_LENGTH = 6
 
-# The two browsers that take part in the video call.
-ROLES = ("companion", "rider")
+# The browsers that can join a room. The companion and the rider take part in
+# the video call. "staff" is the laptop next to the bike: it doesn't join the
+# call, it only sends the rider's pedaling speed (cadence) to the others.
+ROLES = ("companion", "rider", "staff")
 
 
 class Room:
@@ -30,7 +32,7 @@ class Room:
         # Shown to the rider: "Riding with Marco along the river". May be empty.
         self.companion_name = companion_name
         self.place = place
-        # Maps a role ("companion" or "rider") to that browser's open WebSocket.
+        # Maps a role ("companion", "rider" or "staff") to that browser's open WebSocket.
         self.peers: dict[str, WebSocket] = {}
 
     async def send_to_others(self, sender_role: str, text: str) -> None:
