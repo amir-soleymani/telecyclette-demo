@@ -340,6 +340,24 @@ async def save_heart_rate(code: str, sample: HeartRate, db: Database) -> dict:
     return {"saved": True}
 
 
+class Cadence(BaseModel):
+    """One cadence sample in rpm. 0 means the rider stopped. Above 200 is a sensor error."""
+
+    rpm: int = Field(ge=0, le=200)
+
+
+@app.post("/rooms/{code}/cadence", status_code=201)
+async def save_cadence(code: str, sample: Cadence, db: Database) -> dict:
+    """The staff page sends a cadence sample every 10 seconds during the ride (for the report)."""
+    room = find_room(code)
+    ride = find_ride(room, db)
+    if ride.ended_at is not None:
+        raise HTTPException(status_code=409, detail="The ride has ended")
+    db.add(Event(session_id=ride.id, type="cadence", value={"rpm": sample.rpm}))
+    db.commit()
+    return {"saved": True}
+
+
 class NotedAlert(BaseModel):
     key: str = Field(max_length=40)
 

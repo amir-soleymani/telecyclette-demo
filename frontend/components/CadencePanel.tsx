@@ -9,12 +9,15 @@ import {
   updateSensorState,
   type SensorState,
 } from "@/lib/cadence";
+import { postToRoom } from "@/lib/ride";
 import { useStaffRoom, type StaffRoomStatus } from "@/lib/useStaffRoom";
 
 type Source = "simulator" | "bluetooth";
 type SensorStatus = "not-connected" | "connecting" | "connected" | "lost" | "failed";
 
 const MAX_RPM = 120;
+// A sample in the database every 10 seconds is enough for the report's chart.
+const SAVE_EVERY_MS = 10_000;
 const RPM_STEP = 5;
 
 const ROOM_TEXT: Record<StaffRoomStatus, string> = {
@@ -68,6 +71,21 @@ export default function CadencePanel({ code }: { code: string }) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [source]);
+
+  // Every 10 seconds, save the cadence for the session report. The backend only
+  // accepts it while the ride is running (before "Start the ride" and after the
+  // end it answers 409 "Conflict", and nothing is saved). A ref lets the timer
+  // read the newest value.
+  const latestRpm = useRef(rpm);
+  useEffect(() => {
+    latestRpm.current = rpm;
+  }, [rpm]);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      postToRoom(code, "cadence", { rpm: latestRpm.current });
+    }, SAVE_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [code]);
 
   // Hang up on the sensor when the page closes.
   useEffect(() => () => sensor.current?.disconnect(), []);

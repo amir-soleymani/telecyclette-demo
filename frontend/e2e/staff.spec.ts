@@ -178,3 +178,17 @@ test("shows the cadence from a Bluetooth sensor", async ({ page, request }) => {
   await expect(page.getByText(/^Now:/)).toHaveText("Now: 60 rpm");
   await expectAccessible(page);
 });
+
+test("saves the cadence every 10 seconds during the ride", async ({ page, request }) => {
+  await page.goto(`/staff/${await createRoom(request)}`);
+  await page.getByRole("button", { name: "Start the ride" }).click();
+  await page.getByLabel(/Simulated speed/).fill("60");
+
+  // Wait for the next sample the page sends, and check the backend saved it (201 "Created").
+  const response = await page.waitForResponse(
+    (answer) => answer.url().endsWith("/cadence") && answer.request().method() === "POST",
+    { timeout: 15_000 },
+  );
+  expect(response.status()).toBe(201);
+  expect(response.request().postDataJSON().rpm).toBeGreaterThan(0);
+});

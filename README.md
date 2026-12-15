@@ -30,7 +30,7 @@ _TODO (2–3 sentences each, in my own words):_
   - _Read aloud button:_ helps people who find reading hard or don't have their glasses on.
   - _No animations:_ movement can distract, or cause dizziness. The one exception is the soft glow while pedaling, which fades in and out slowly over 2 seconds, and at once on devices set to "reduce motion".
   - _Gentle pedaling feedback, no numbers:_ a soft glow around the video while the rider pedals. No speed, score or target, so the ride never feels like a test or a race. The companion sees the number and can encourage them in person.
-- **Privacy by design** _(draft, rewrite in my own words)_: no video or audio is ever recorded. The database holds a pseudonym and a first name, the safety settings, and timestamped events (exertion answers, heart rate, alerts, the stop). The rider's age, used only for the heart-rate estimate, stays in the staff browser tab and is never saved. The medical reason for a stop is shown only to staff.
+- **Privacy by design** _(draft, rewrite in my own words)_: no video or audio is ever recorded. The database holds a pseudonym and a first name, the safety settings, and timestamped events (cadence and heart rate every 10 seconds, exertion answers, alerts, the stop). The rider's age, used only for the heart-rate estimate, stays in the staff browser tab and is never saved. The medical reason for a stop is shown only to staff.
 
 ## 4. Technical design decisions
 
