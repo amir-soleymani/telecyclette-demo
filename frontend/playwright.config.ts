@@ -25,9 +25,16 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `${python} -m uvicorn app.main:app --port 8100`,
+      // A fresh SQLite database file for every test run (no PostgreSQL needed):
+      // delete the old one, create the tables with Alembic, then start the API.
+      command: `rm -f e2e-test.db && ${python} -m alembic upgrade head && ${python} -m uvicorn app.main:app --port 8100`,
       cwd: "../backend",
-      env: { FRONTEND_ORIGINS: FRONTEND },
+      env: {
+        FRONTEND_ORIGINS: FRONTEND,
+        DATABASE_URL: "sqlite:///./e2e-test.db",
+        // An unanswered exertion question goes away after 3 seconds instead of 30.
+        ANSWER_WINDOW_SECONDS: "3",
+      },
       url: `${BACKEND}/docs`,
     },
     {

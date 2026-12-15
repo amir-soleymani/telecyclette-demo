@@ -18,6 +18,9 @@ const STATUS_TEXT: Record<CallStatus, string> = {
   connected: "Connected",
   interrupted: "The connection is weak. Trying to get the video back…",
   disconnected: "The connection was lost. Please reload the page.",
+  finished: "The ride has finished. Thank you for riding together!",
+  // The medical reason stays with staff; the companion only learns it ended early.
+  stopped: "Staff have stopped the ride early. The rider is being looked after.",
 };
 
 type Props = { code: string };

@@ -8,6 +8,11 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
+# Alembic's settings and the migration files that create the database tables.
+COPY alembic.ini .
+COPY migrations ./migrations
 
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# On start: first bring the database tables up to date, then start the API.
+# "sh -c" lets us run two commands, one after the other ("&&" = only if the first worked).
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]

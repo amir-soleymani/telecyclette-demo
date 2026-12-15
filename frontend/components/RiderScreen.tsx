@@ -1,7 +1,12 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import ExertionQuestion, { EXERTION_QUESTION_TEXT } from "@/components/ExertionQuestion";
+import MoodQuestion, { moodQuestionText } from "@/components/MoodQuestion";
 import VideoView from "@/components/VideoView";
+import { apiUrl } from "@/lib/api";
+import type { ExertionLevel } from "@/lib/exertion";
+import type { MoodLevel, MoodMoment } from "@/lib/mood";
 import { readAloud } from "@/lib/readAloud";
 import { useVideoCall, type CallStatus } from "@/lib/useVideoCall";
 
@@ -27,6 +32,11 @@ function calmMessage(status: CallStatus, name: string): string | null {
       return "The camera is not on yet. Please ask a helper.";
     case "disconnected":
       return "The ride has paused. Press the button to go back to it.";
+    case "finished":
+      return "The ride has finished. Well done!";
+    case "stopped":
+      // Calm, and says what happens next. The reason is never shown here.
+      return "The ride has stopped. A helper is with you.";
   }
 }
 
@@ -44,7 +54,12 @@ const focusRing =
 // and has the same layout all the time: who they ride with at the top, the
 // video or one message in the middle, buttons at the bottom.
 export default function RiderScreen({ code }: { code: string }) {
-  const { status, remoteStream, ride, cadence } = useVideoCall("rider", code);
+  const { status, remoteStream, ride, cadence, question, setQuestion } = useVideoCall(
+    "rider",
+    code,
+  );
+  // True for a few seconds after the rider answered a question.
+  const [thanking, setThanking] = useState(false);
   const pedaling = cadence !== null && cadence > PEDALING_RPM;
 
   // Some browsers refuse to play sound until the person has touched the page.
@@ -59,10 +74,42 @@ export default function RiderScreen({ code }: { code: string }) {
   const soundBlocked = status === "connected" && startVideo !== null;
 
   // At the start of a sentence, "your companion" needs a capital letter.
-  const rawMessage = soundBlocked
-    ? `${name} is here. Press the button to begin.`
-    : calmMessage(status, name);
+  const rawMessage = thanking
+    ? "Thank you."
+    : soundBlocked
+      ? `${name} is here. Press the button to begin.`
+      : calmMessage(status, name);
   const message = rawMessage && rawMessage[0].toUpperCase() + rawMessage.slice(1);
+
+  // "Thank you." stays for 3 seconds, then the ride comes back.
+  useEffect(() => {
+    if (!thanking) return;
+    const timer = setTimeout(() => setThanking(false), 3000);
+    return () => clearTimeout(timer);
+  }, [thanking]);
+
+  // The rider answered: close the question, say thank you, and save the answer.
+  function answer(path: string, body: object) {
+    setQuestion(null);
+    setThanking(true);
+    // If saving fails, the rider is not told: errors are for staff, never for
+    // the rider's screen (PLAN.md 4.1).
+    fetch(`${apiUrl()}/rooms/${code}/${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).catch((error) => console.warn("Could not save the answer:", error));
+  }
+  const answerMood = (moment: MoodMoment, mood: MoodLevel) => answer("mood", { moment, mood });
+  const answerExertion = (level: ExertionLevel) => answer("exertion", { level });
+
+  // What screen readers announce, and what "Read aloud" says.
+  const spokenMessage =
+    question?.type === "ask-mood"
+      ? moodQuestionText(question.moment)
+      : question?.type === "ask-exertion"
+        ? EXERTION_QUESTION_TEXT
+        : message;
 
   return (
     <main className="flex h-dvh flex-col bg-black text-white">
@@ -87,12 +134,21 @@ export default function RiderScreen({ code }: { code: string }) {
           onPlayBlocked={onPlayBlocked}
           className="absolute inset-0 h-full w-full"
         />
-        {message && (
-          <div className="absolute inset-0 flex overflow-auto bg-black p-6">
-            <p className="m-auto max-w-3xl text-center text-4xl leading-snug font-semibold sm:text-5xl">
-              {message}
-            </p>
-          </div>
+        {question?.type === "ask-mood" ? (
+          <MoodQuestion
+            moment={question.moment}
+            onAnswer={(mood) => answerMood(question.moment, mood)}
+          />
+        ) : question?.type === "ask-exertion" ? (
+          <ExertionQuestion onAnswer={answerExertion} />
+        ) : (
+          message && (
+            <div className="absolute inset-0 flex overflow-auto bg-black p-6">
+              <p className="m-auto max-w-3xl text-center text-4xl leading-snug font-semibold sm:text-5xl">
+                {message}
+              </p>
+            </div>
+          )
         )}
         {/* Gentle feedback while the rider pedals: a soft green glow around the
             video. No numbers or scores, so it never feels like a race. It fades in
@@ -109,7 +165,7 @@ export default function RiderScreen({ code }: { code: string }) {
       {/* Screen readers announce this text each time it changes. It is always on
           the page, because a region that appears later may not be announced. */}
       <p role="status" className="sr-only">
-        {message ?? `${name} is here with you.`}
+        {spokenMessage ?? `${name} is here with you.`}
       </p>
 
       <footer className="flex flex-wrap items-center justify-center gap-6 p-4">
@@ -128,7 +184,7 @@ export default function RiderScreen({ code }: { code: string }) {
         )}
         <button
           type="button"
-          onClick={() => readAloud(message ? `${title}. ${message}` : title)}
+          onClick={() => readAloud(spokenMessage ? `${title}. ${spokenMessage}` : title)}
           className={`min-h-18 rounded-xl border-4 border-white px-8 text-2xl font-semibold text-white ${focusRing}`}
         >
           Read aloud

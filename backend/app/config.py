@@ -20,3 +20,9 @@ DATABASE_URL = os.getenv(
 FRONTEND_ORIGINS = os.getenv(
     "FRONTEND_ORIGINS", "http://localhost:3000,https://localhost:3000"
 ).split(",")
+
+# The exertion check-in (PLAN.md 4.3): how often the rider is asked "How hard
+# does this feel?" (every 3 minutes), and how long the question stays on the
+# screen if nobody answers (30 seconds). Tests make these much shorter.
+EXERTION_EVERY_SECONDS = float(os.getenv("EXERTION_EVERY_SECONDS", "180"))
+ANSWER_WINDOW_SECONDS = float(os.getenv("ANSWER_WINDOW_SECONDS", "30"))

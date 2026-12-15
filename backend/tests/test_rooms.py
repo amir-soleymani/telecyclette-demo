@@ -13,12 +13,7 @@ from app import main, rooms
 client = TestClient(main.app)
 
 
-@pytest.fixture(autouse=True)
-def empty_rooms():
-    """Start every test with no rooms, so tests can't affect each other."""
-    rooms.rooms.clear()
-    yield
-    rooms.rooms.clear()
+# Every test starts with no rooms and an empty database (see conftest.py).
 
 
 def create_room_code() -> str:
@@ -45,6 +40,7 @@ def test_get_room_works_with_lower_case_code():
         "connected": [],
         "companion_name": "",
         "place": "",
+        "ride": None,
     }
 
 

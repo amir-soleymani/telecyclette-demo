@@ -2,9 +2,10 @@
 
 import { useSyncExternalStore } from "react";
 import CadencePanel from "@/components/CadencePanel";
+import RideSetup from "@/components/RideSetup";
 
 // The staff page for one session, e.g. /staff/K7M2QX: the code, the two links
-// to open, and the cadence. It has its own address, so reloading the page
+// to open, the ride's limits and timer, and the cadence. It has its own address, so reloading the page
 // keeps everything.
 export default function StaffSession({ code }: { code: string }) {
   const origin = usePageOrigin();
@@ -20,6 +21,7 @@ export default function StaffSession({ code }: { code: string }) {
         <SessionLink title="Companion (open on the phone)" href={companionLink} />
         <SessionLink title="Rider (open on the screen next to the bike)" href={riderLink} />
       </div>
+      <RideSetup code={code} />
       <CadencePanel code={code} />
     </div>
   );

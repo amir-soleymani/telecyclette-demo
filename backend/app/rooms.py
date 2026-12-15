@@ -4,11 +4,14 @@ A room is where the companion's browser and the rider's browser meet. While
 they set up the video call, they send each other small messages through the
 room (this is called "signaling", see main.py).
 
-For Phase 1 the rooms live only in the backend's memory (a Python dict). That
-keeps things simple, but it means rooms disappear when the backend restarts.
-Sessions will be saved in the database in a later phase.
+The rooms live only in the backend's memory (a Python dict). That keeps
+things simple, but it means rooms disappear when the backend restarts. When
+staff start the ride, the ride itself is saved in the database (the "session"
+table) and the room remembers its id.
 """
 
+import asyncio
+import json
 import secrets
 
 from fastapi import WebSocket
@@ -34,6 +37,34 @@ class Room:
         self.place = place
         # Maps a role ("companion", "rider" or "staff") to that browser's open WebSocket.
         self.peers: dict[str, WebSocket] = {}
+        # The id of this ride's row in the "session" table, once staff press "Start the ride".
+        self.session_id: int | None = None
+        # The question the rider's screen is showing right now, or None. Kept
+        # here so a rider who joins late (or reloads) still gets it.
+        # Example: {"type": "ask-mood", "moment": "before"}
+        self.question: dict | None = None
+        # The timer that asks "How hard does this feel?" every few minutes (see checkins.py).
+        self.checkin_task: asyncio.Task | None = None
+
+    async def ask(self, question: dict) -> None:
+        """Show a question on the rider's screen, and remember it for a late rider."""
+        self.question = question
+        await self.send_to("rider", json.dumps(question))
+
+    async def close_question(self) -> None:
+        """Take the question away from the rider's screen."""
+        self.question = None
+        await self.send_to("rider", json.dumps({"type": "close-question"}))
+
+    async def send_to(self, role: str, text: str) -> None:
+        """Send a text message to one browser, if it is connected."""
+        websocket = self.peers.get(role)
+        if websocket is None:
+            return
+        try:
+            await websocket.send_text(text)
+        except Exception:
+            pass  # That browser has just gone away. Its own handler cleans up.
 
     async def send_to_others(self, sender_role: str, text: str) -> None:
         """Send a text message to every connected browser except the sender."""

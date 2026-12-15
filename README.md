@@ -16,9 +16,10 @@ _TODO: rider, companion and staff screens._
 
 _TODO (2–3 sentences each, in my own words):_
 
-- **Perceived exertion over heart rate (beta-blockers)**
-- **Stop criteria (red-flag checklist)**
-- **Mood check before and after**
+- **Perceived exertion over heart rate (beta-blockers)** _(draft, rewrite in my own words)_: many older adults take beta-blockers, which keep the heart rate artificially low, so a heart-rate target can hide hard work. Every 3 minutes the rider is asked "How hard does this feel?" with five pictures, from "Very easy" to "Very hard", based on the idea of the Borg and OMNI scales. One tap answers; with no answer the question goes away after 30 seconds, without any penalty. Heart rate (optional Bluetooth strap) is shown to staff as supporting information only, always with the note "Unreliable if on beta-blockers or similar medications", and it never raises an alert.
+- **Soft limits that suggest, not decide** _(draft, rewrite in my own words)_: before the ride, staff choose a longest ride time and an exertion level above which a rest should be considered. If the rider's latest answer is above it, or they say "Very hard" twice in a row, or the time is up, the staff panel shows a suggestion. Nothing changes for the rider: the person next to the bike knows the rider and makes the decision.
+- **Stop criteria (red-flag checklist)** _(draft, rewrite in my own words)_: a one-tap list based on common exercise-safety guidance: chest pain, dizziness, unusual breathlessness, pallor or sweating, sudden confusion, or the rider asks to stop. One tap ends the ride on all three screens, with no "Are you sure?", because stopping is always the safe direction. The reason and time are saved for the report. The rider sees a calm "A helper is with you", and the companion only learns that the ride stopped early.
+- **Mood check before and after** _(draft, rewrite in my own words)_: five large faces, from "Very sad" to "Very happy", with the word under each and a read-aloud button. Asked when the ride starts and when it finishes normally (not after a red flag), it gives the "did it help?" signal for the report. There is no time limit, and staff can take the question away if the rider doesn't want to answer.
 - **Cognitive-accessibility principles** _(draft, rewrite in my own words)_: the design rules for the rider's screen, and why each one is there.
   - _One thing at a time, same layout every ride:_ fewer choices and no surprises make a screen easier to use with memory or attention problems.
   - _Joins by itself:_ the rider never has to type a code or find a button to start.
@@ -29,7 +30,7 @@ _TODO (2–3 sentences each, in my own words):_
   - _Read aloud button:_ helps people who find reading hard or don't have their glasses on.
   - _No animations:_ movement can distract, or cause dizziness. The one exception is the soft glow while pedaling, which fades in and out slowly over 2 seconds, and at once on devices set to "reduce motion".
   - _Gentle pedaling feedback, no numbers:_ a soft glow around the video while the rider pedals. No speed, score or target, so the ride never feels like a test or a race. The companion sees the number and can encourage them in person.
-- **Privacy by design**
+- **Privacy by design** _(draft, rewrite in my own words)_: no video or audio is ever recorded. The database holds a pseudonym and a first name, the safety settings, and timestamped events (exertion answers, heart rate, alerts, the stop). The rider's age, used only for the heart-rate estimate, stays in the staff browser tab and is never saved. The medical reason for a stop is shown only to staff.
 
 ## 4. Technical design decisions
 
@@ -39,6 +40,8 @@ _TODO:_
 - **Audio-first graceful degradation**
 - **Connection stats monitoring**
 - **Bluetooth GATT parsing (cadence and heart rate)** _(draft, rewrite in my own words)_: the cadence sensor speaks the standard Bluetooth "Cycling Speed and Cadence" profile (service `0x1816`). The staff laptop connects to it with Web Bluetooth (Chrome or Edge) and listens to the "CSC Measurement" value (`0x2A5B`). The sensor doesn't send rpm: it sends a running count of pedal turns and the time of the last turn (in 1/1024 s). We work out rpm from how much both grew since the previous message, allowing for the 16-bit counters starting again from 0, and show 0 when no new turn arrives for 3 seconds. The parsing is in small pure functions (`frontend/lib/cadence.ts`) with tests that feed them hand-made byte messages. The sensor connects to the staff laptop rather than the rider's screen, so the rider never has to deal with pairing. Staff then send the value through the session's room once per second.
+- **Database and migrations** _(draft, rewrite in my own words)_: three small tables (`rider`, `session`, `event`), described as SQLAlchemy models in `backend/app/models.py`. Every event during a ride (cadence, exertion answer, heart rate, alert, stop) is one row with a timestamp and a small JSON value, so new kinds of event don't need new columns. The tables are created by Alembic migrations (`backend/migrations/versions/`): numbered files that can be applied and undone, so every copy of the database has the same structure. A test checks that the migrations still match the models.
+- **Safety layer** _(draft, rewrite in my own words)_: the backend asks the rider's screen a question through the WebSocket and remembers it, so a rider who reloads still sees it. The 3-minute check-in is an asyncio background task per ride, cancelled when the ride ends. Alerts are not stored: a pure function (`backend/app/alerts.py`) works them out from the saved answers each time, so they can't disagree with the data, and only staff pressing "Noted" is saved. The staff panel asks the backend for news every 2 seconds ("polling"), which is simple and survives a page reload.
 - **Accessibility testing in CI** _(draft, rewrite in my own words)_: Playwright opens each page in a real browser and axe-core checks it against the WCAG 2.2 AA rules that a program can test. The rider's screen also has to pass our stricter rules (7:1 contrast, 72 px buttons, 24 px text, no scrolling). A violation makes CI fail. Automatic checks find only part of the problems, so testing with real users would still be needed.
 
 ## 5. How to run it
@@ -78,8 +81,11 @@ cd backend
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
+alembic upgrade head             # create or update the database tables
 uvicorn app.main:app --reload
 ```
+
+`alembic upgrade head` only changes something when there is a new migration, so it's safe to run every time. (In Docker, the backend runs it by itself when it starts.)
 
 Frontend (in a third terminal, needs Node.js 22+):
 
@@ -116,6 +122,14 @@ npm run e2e
 2. Keep **Simulator** chosen and move the slider (or press the Up and Down arrow keys) to, say, 60 rpm. The number moves there smoothly, with a little wobble like real pedaling.
 3. The companion tab shows "Rider's pedaling: 60 rpm". The rider tab shows a soft green glow around the video while the speed is above 10 rpm, and no number.
 4. With a real sensor: choose **Bluetooth sensor**, turn the pedals to wake the sensor, press **Connect cadence sensor** and pick it from the browser's list. This needs Chrome or Edge, on `localhost` or HTTPS.
+
+### Try the safety layer (no sensor needed)
+
+1. Start a call as above. On the staff tab, choose the **Longest ride time** and **Suggest a rest if the rider answers above**, type an age if you like, and press **Start the ride**. The timer starts.
+2. The rider tab asks "How are you feeling today?". Tap a face: the staff tab shows it under **Mood**.
+3. Press **Ask how hard it feels now** (or wait 3 minutes). Answer on the rider tab. An answer above your limit shows an amber suggestion at the top of the staff tab; press **Noted**.
+4. Optional: under **Heart rate**, choose **Heart-rate simulator** and move the slider.
+5. End the ride with **Finish the ride** (the rider is asked how they feel now) or with one of the red-flag buttons (the ride stops at once on all screens).
 
 ### HTTPS for phones
 
@@ -166,7 +180,9 @@ If the phone can't connect: check both devices are on the same Wi-Fi (guest netw
 ## 6. Limitations and next steps
 
 - **TURN server.** The app uses a free public STUN server, which helps browsers find a direct route to each other. That works on most home Wi-Fi, but many hospital, care-home and mobile networks block direct routes. Real-world use would need a TURN server (e.g. coturn), which relays the video when no direct route exists.
-- **Rooms are kept in memory.** Restarting the backend forgets all open sessions. Sessions move to the database in a later phase.
+- **Rooms are kept in memory.** The rides and their events are saved in the database, but the open rooms (who is connected, the open question, the check-in timer) live in the backend's memory. Restarting the backend during a ride ends it.
+- **No login.** Anyone who knows a session code can open its pages and use the staff actions. Real use would need staff accounts and access control.
+- **Soft limits and red flags are not clinically validated.** They follow common exercise-safety guidance and would need review by a clinical team.
 
 _TODO:_ clinical validation with real users, ethics approval, VR headset testing.
 

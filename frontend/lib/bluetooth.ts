@@ -1,4 +1,4 @@
-// Connects to a Bluetooth cadence sensor with "Web Bluetooth", the browser's
+// Connects to Bluetooth sensors (cadence, heart rate) with "Web Bluetooth", the browser's
 // way of talking to Bluetooth Low Energy devices. It works in Chrome and Edge
 // on computers and Android, but not in Safari or Firefox, and only on secure
 // pages (https:// or localhost).
@@ -7,6 +7,7 @@
 // use ourselves (a "type" only tells TypeScript the shape of an object).
 
 import { CSC_MEASUREMENT, CSC_SERVICE } from "@/lib/cadence";
+import { HEART_RATE_MEASUREMENT, HEART_RATE_SERVICE } from "@/lib/heartRate";
 
 // One value of the device. "characteristicvaluechanged" fires on each new value.
 type BluetoothCharacteristic = EventTarget & {
@@ -53,7 +54,32 @@ export type SensorConnection = {
 // Asks the person to pick a cadence sensor, connects to it, and calls
 // `onMeasurement` with each CSC Measurement it sends. `onLost` is called if the
 // sensor disconnects by itself. Throws if the person cancels or it fails.
-export async function connectCadenceSensor(
+export function connectCadenceSensor(
+  onMeasurement: (data: DataView) => void,
+  onLost: () => void,
+): Promise<SensorConnection> {
+  return connectSensor(CSC_SERVICE, CSC_MEASUREMENT, "Cadence sensor", onMeasurement, onLost);
+}
+
+// The same for a heart-rate sensor (Heart Rate Measurements).
+export function connectHeartRateSensor(
+  onMeasurement: (data: DataView) => void,
+  onLost: () => void,
+): Promise<SensorConnection> {
+  return connectSensor(
+    HEART_RATE_SERVICE,
+    HEART_RATE_MEASUREMENT,
+    "Heart-rate sensor",
+    onMeasurement,
+    onLost,
+  );
+}
+
+// Both sensors work the same way; only the service and characteristic numbers differ.
+async function connectSensor(
+  serviceId: number,
+  characteristicId: number,
+  defaultName: string,
   onMeasurement: (data: DataView) => void,
   onLost: () => void,
 ): Promise<SensorConnection> {
@@ -61,11 +87,11 @@ export async function connectCadenceSensor(
   if (!bluetooth) throw new Error("Web Bluetooth is not available");
 
   // The browser shows its own list of nearby devices. The filter shows only
-  // devices that offer the Cycling Speed and Cadence service.
-  const device = await bluetooth.requestDevice({ filters: [{ services: [CSC_SERVICE] }] });
+  // devices that offer the service we need.
+  const device = await bluetooth.requestDevice({ filters: [{ services: [serviceId] }] });
   const server = await device.gatt!.connect();
-  const service = await server.getPrimaryService(CSC_SERVICE);
-  const characteristic = await service.getCharacteristic(CSC_MEASUREMENT);
+  const service = await server.getPrimaryService(serviceId);
+  const characteristic = await service.getCharacteristic(characteristicId);
 
   characteristic.addEventListener("characteristicvaluechanged", () => {
     if (characteristic.value) onMeasurement(characteristic.value);
@@ -75,7 +101,7 @@ export async function connectCadenceSensor(
   await characteristic.startNotifications();
 
   return {
-    name: device.name || "Cadence sensor",
+    name: device.name || defaultName,
     disconnect: () => {
       // We are hanging up on purpose, so this is not a "lost" sensor.
       device.removeEventListener("gattserverdisconnected", onLost);

@@ -21,3 +21,6 @@ certs/
 .DS_Store
 .vscode/
 .idea/
+
+# Test database made by the browser tests (SQLite)
+*.db
