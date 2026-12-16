@@ -54,10 +54,8 @@ const focusRing =
 // and has the same layout all the time: who they ride with at the top, the
 // video or one message in the middle, buttons at the bottom.
 export default function RiderScreen({ code }: { code: string }) {
-  const { status, remoteStream, ride, cadence, question, setQuestion } = useVideoCall(
-    "rider",
-    code,
-  );
+  const { status, remoteStream, ride, incomingVideo, cadence, question, setQuestion } =
+    useVideoCall("rider", code);
   // True for a few seconds after the rider answered a question.
   const [thanking, setThanking] = useState(false);
   const pedaling = cadence !== null && cadence > PEDALING_RPM;
@@ -72,13 +70,18 @@ export default function RiderScreen({ code }: { code: string }) {
   const name = ride?.companionName || "your companion";
   const title = `Riding with ${name}${ride?.place ? ` ${ride.place}` : ""}`;
   const soundBlocked = status === "connected" && startVideo !== null;
+  // The connection is poor, so only the companion's voice comes through. The
+  // rider sees who is with them instead of a frozen picture. No technical words.
+  const pictureOff = status === "connected" && incomingVideo === "off";
 
   // At the start of a sentence, "your companion" needs a capital letter.
   const rawMessage = thanking
     ? "Thank you."
     : soundBlocked
       ? `${name} is here. Press the button to begin.`
-      : calmMessage(status, name);
+      : pictureOff
+        ? `${name} is still with you. The picture will be back soon.`
+        : calmMessage(status, name);
   const message = rawMessage && rawMessage[0].toUpperCase() + rawMessage.slice(1);
 
   // "Thank you." stays for 3 seconds, then the ride comes back.
@@ -143,8 +146,21 @@ export default function RiderScreen({ code }: { code: string }) {
           <ExertionQuestion onAnswer={answerExertion} />
         ) : (
           message && (
-            <div className="absolute inset-0 flex overflow-auto bg-black p-6">
-              <p className="m-auto max-w-3xl text-center text-4xl leading-snug font-semibold sm:text-5xl">
+            // The video stays on the page underneath this box, hidden but
+            // still playing, so the companion's voice keeps coming through.
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-8 overflow-auto bg-black p-6">
+              {/* Instead of a frozen picture: who is with them (the first
+                  letter of the name, until we have photos). */}
+              {pictureOff && ride?.companionName && (
+                <span
+                  aria-hidden="true"
+                  data-testid="companion-picture"
+                  className="flex size-40 shrink-0 items-center justify-center rounded-full bg-white text-8xl font-bold text-black"
+                >
+                  {ride.companionName[0].toUpperCase()}
+                </span>
+              )}
+              <p className="max-w-3xl text-center text-4xl leading-snug font-semibold sm:text-5xl">
                 {message}
               </p>
             </div>

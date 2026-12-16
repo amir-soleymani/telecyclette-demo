@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import CadencePanel from "@/components/CadencePanel";
 import RideSetup from "@/components/RideSetup";
+import TestToolsPanel from "@/components/TestToolsPanel";
 
 // The staff page for one session, e.g. /staff/K7M2QX: the code, the two links
 // to open, the ride's limits and timer, and the cadence. It has its own address, so reloading the page
@@ -23,6 +24,7 @@ export default function StaffSession({ code }: { code: string }) {
       </div>
       <RideSetup code={code} />
       <CadencePanel code={code} />
+      <TestToolsPanel code={code} />
     </div>
   );
 }

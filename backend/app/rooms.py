@@ -26,6 +26,13 @@ CODE_LENGTH = 6
 # call, it only sends the rider's pedaling speed (cadence) to the others.
 ROLES = ("companion", "rider", "staff")
 
+# When the same role joins a room again, the backend closes the older
+# connection with this code. It tells that browser "you were replaced, don't
+# reconnect", so two open pages don't keep pushing each other out.
+# WebSocket close codes 4000-4999 are free for apps to use. The frontend uses
+# the same number (REPLACED_CLOSE_CODE in useVideoCall.ts).
+REPLACED_CLOSE_CODE = 4000
+
 
 class Room:
     """One ride session: its code and the browsers currently connected to it."""
@@ -45,6 +52,16 @@ class Room:
         self.question: dict | None = None
         # The timer that asks "How hard does this feel?" every few minutes (see checkins.py).
         self.checkin_task: asyncio.Task | None = None
+        # True once staff have ended the ride (see stop_ride in main.py).
+        self.ended = False
+        # Connection reports (see connection.py): the latest one of each phone,
+        # how many times each role has joined, and when we last saved a report.
+        self.connection: dict[str, dict] = {}
+        self.joins: dict[str, int] = {}
+        self.last_saved: dict[str, float] = {}
+        # A pretend bad connection set by staff for testing ("weak" or "poor"),
+        # or None for the real connection (see simulate in main.py).
+        self.simulation: str | None = None
 
     async def ask(self, question: dict) -> None:
         """Show a question on the rider's screen, and remember it for a late rider."""

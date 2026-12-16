@@ -41,6 +41,8 @@ def test_get_room_works_with_lower_case_code():
         "companion_name": "",
         "place": "",
         "ride": None,
+        "connection": {"companion": None, "rider": None},
+        "simulation": None,
     }
 
 
@@ -113,9 +115,11 @@ def test_rejoining_replaces_the_old_connection():
         with client.websocket_connect(f"/rooms/{code}/ws?role=rider") as second_rider:
             assert second_rider.receive_json() == {"type": "welcome", "others": []}
 
-            # The first connection was closed by the server.
-            with pytest.raises(WebSocketDisconnect):
+            # The first connection was closed by the server, with the code that
+            # tells it "you were replaced, don't reconnect".
+            with pytest.raises(WebSocketDisconnect) as closed:
                 first_rider.receive_json()
+            assert closed.value.code == rooms.REPLACED_CLOSE_CODE
 
             # The room still has exactly one rider: the new one.
             assert list(rooms.get_room(code).peers) == ["rider"]

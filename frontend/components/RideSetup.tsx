@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { apiUrl } from "@/lib/api";
 import { EXERTION_LABELS, type ExertionLevel } from "@/lib/exertion";
 import AlertPanel from "@/components/AlertPanel";
+import ConnectionPanel, { type RoomConnection } from "@/components/ConnectionPanel";
 import ExertionPanel from "@/components/ExertionPanel";
 import HeartRatePanel from "@/components/HeartRatePanel";
 import StopPanel from "@/components/StopPanel";
@@ -22,6 +23,7 @@ const CEILING_CHOICES: ExertionLevel[] = [3, 4, 5];
 
 export default function RideSetup({ code }: { code: string }) {
   const [ride, setRide] = useState<Ride | null>(null);
+  const [connection, setConnection] = useState<RoomConnection | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [maxDuration, setMaxDuration] = useState(20);
   const [ceiling, setCeiling] = useState<ExertionLevel>(4);
@@ -39,6 +41,7 @@ export default function RideSetup({ code }: { code: string }) {
         .then((room) => {
           if (stopped) return;
           setRide(room.ride);
+          setConnection(room.connection);
           setStatus((current) => (current === "starting" ? current : "ready"));
         })
         .catch(() => {
@@ -85,6 +88,7 @@ export default function RideSetup({ code }: { code: string }) {
         <>
           <AlertPanel code={code} ride={ride} onChange={setRide} />
           <RideTimer ride={ride} age={age} />
+          {connection && !ride.ended_at && <ConnectionPanel connection={connection} />}
           <StopPanel code={code} ride={ride} onChange={setRide} />
           <MoodPanel code={code} ride={ride} onChange={setRide} />
           <ExertionPanel code={code} ride={ride} onChange={setRide} />
@@ -93,7 +97,10 @@ export default function RideSetup({ code }: { code: string }) {
         </>
       ) : (
         (status === "ready" || status === "starting") && (
-          <form onSubmit={startRide} className="flex flex-col items-start gap-6 text-lg">
+          <>
+            {/* Before the start too, to check the call works before riding. */}
+            {connection && <ConnectionPanel connection={connection} />}
+            <form onSubmit={startRide} className="flex flex-col items-start gap-6 text-lg">
             <Choice
               label="Longest ride time"
               value={maxDuration}
@@ -130,6 +137,7 @@ export default function RideSetup({ code }: { code: string }) {
               Start the ride
             </button>
           </form>
+          </>
         )
       )}
     </section>

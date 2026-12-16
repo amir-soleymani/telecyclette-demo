@@ -3,6 +3,7 @@
 import { useState } from "react";
 import VideoView from "@/components/VideoView";
 import type { CallStats } from "@/lib/callStats";
+import { QUALITY_TEXT, type Quality } from "@/lib/connectionQuality";
 import { useVideoCall, type CallStatus } from "@/lib/useVideoCall";
 
 // The text shown for each call status. The rider has calmer wording, in
@@ -16,8 +17,9 @@ const STATUS_TEXT: Record<CallStatus, string> = {
   waiting: "Waiting for the rider to join…",
   connecting: "Connecting the video…",
   connected: "Connected",
-  interrupted: "The connection is weak. Trying to get the video back…",
-  disconnected: "The connection was lost. Please reload the page.",
+  interrupted: "The connection dropped. Reconnecting by itself…",
+  disconnected:
+    "This session can't be reached, or it was opened in another tab or device. Reload this page to use it here.",
   finished: "The ride has finished. Thank you for riding together!",
   // The medical reason stays with staff; the companion only learns it ended early.
   stopped: "Staff have stopped the ride early. The rider is being looked after.",
@@ -54,7 +56,18 @@ export default function CompanionScreen({ code }: Props) {
 // The call itself. It is a separate component so the camera only turns on
 // after "Join" was pressed (the hook starts when this component appears).
 function Call({ code }: Props) {
-  const { status, localStream, remoteStream, stats, cadence } = useVideoCall("companion", code);
+  const {
+    status,
+    localStream,
+    remoteStream,
+    stats,
+    quality,
+    incomingVideo,
+    outgoingVideo,
+    simulated,
+    cadence,
+  } = useVideoCall("companion", code);
+  const connected = status === "connected";
 
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-black text-white">
@@ -80,6 +93,24 @@ function Call({ code }: Props) {
           Session {code}: {STATUS_TEXT[status]}
         </p>
 
+        {/* Only while the call is connected: otherwise the status text says it all. */}
+        {connected && quality && <QualityBadge quality={quality} simulated={simulated} />}
+
+        {/* Audio-first fallback (videoFallback.ts): say what was turned down, so
+            the companion knows why the picture changed and keeps talking. */}
+        {connected && outgoingVideo !== "full" && (
+          <p className="rounded-lg bg-black/70 px-4 py-2 text-lg">
+            {outgoingVideo === "off"
+              ? "Your video is paused to keep your voice clear. Keep talking: the rider can hear you."
+              : "Your video is sent in lower quality because the connection is weak."}
+          </p>
+        )}
+        {connected && incomingVideo === "off" && (
+          <p className="rounded-lg bg-black/70 px-4 py-2 text-lg">
+            The rider&rsquo;s video is paused to keep the sound clear.
+          </p>
+        )}
+
         {/* The rider's pedaling speed, sent by the staff laptop, so the companion can
             encourage them. Outside role="status": it changes every second, and a
             screen reader announcing it each time would drown everything else. */}
@@ -94,6 +125,31 @@ function Call({ code }: Props) {
         {stats && <StatsReadout stats={stats} />}
       </div>
     </main>
+  );
+}
+
+// Dot colour for each quality. Amber, not yellow: yellow is hard to see on white.
+const DOT_COLOUR: Record<Quality, string> = {
+  good: "bg-green-500",
+  weak: "bg-amber-400",
+  poor: "bg-red-500",
+};
+
+// A coloured dot with words next to it. The words matter: colour alone can't
+// be seen by colour-blind people or screen readers. Not inside role="status"
+// on purpose: a change of colour is not worth interrupting the companion.
+function QualityBadge({ quality, simulated }: { quality: Quality; simulated: boolean }) {
+  return (
+    <p
+      data-testid="connection-quality"
+      data-quality={quality}
+      className="flex items-center gap-2 rounded-lg bg-black/70 px-4 py-2 text-lg"
+    >
+      <span aria-hidden="true" className={`size-4 rounded-full ${DOT_COLOUR[quality]}`} />
+      {QUALITY_TEXT[quality]}
+      {/* So nobody worries about a bad connection that staff are only pretending. */}
+      {simulated && " (simulated by staff)"}
+    </p>
   );
 }
 

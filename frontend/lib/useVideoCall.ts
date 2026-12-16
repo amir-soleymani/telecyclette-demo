@@ -17,6 +17,20 @@
 import { useEffect, useState } from "react";
 import { apiUrl, websocketUrl } from "@/lib/api";
 import { readCallStats, type CallStats, type Totals } from "@/lib/callStats";
+import {
+  rateReading,
+  READINGS_TO_CHANGE,
+  simulateStats,
+  smoothQuality,
+  type Quality,
+  type Simulation,
+} from "@/lib/connectionQuality";
+import {
+  LOW_VIDEO_BITRATE,
+  nextVideoLevel,
+  READINGS_TO_RECOVER,
+  type VideoLevel,
+} from "@/lib/videoFallback";
 import type { MoodMoment } from "@/lib/mood";
 
 // The two people in the video call.
@@ -35,8 +49,8 @@ export type CallStatus =
   | "waiting" // in the room, the other person isn't there yet
   | "connecting" // both are in the room, the video call is being set up
   | "connected"
-  | "interrupted" // the video stopped arriving; the browser keeps trying
-  | "disconnected" // the link to our backend was lost
+  | "interrupted" // the call or the link to our backend dropped; we keep trying by ourselves
+  | "disconnected" // the backend can't be reached, or this page was replaced by another one
   | "finished" // staff ended the ride normally
   | "stopped"; // staff stopped the ride early (a red flag)
 
@@ -70,6 +84,24 @@ const MEDIA: Record<Role, MediaStreamConstraints> = {
   rider: { video: { ...SMALL_VIDEO, facingMode: { ideal: "user" } }, audio: true },
 };
 
+// Automatic reconnect (all times in milliseconds).
+// If the link to the backend drops, wait a little and try again, waiting
+// longer each time ("backoff") so a struggling network or server isn't flooded:
+// 1 s, 2 s, 4 s, 8 s, then every 10 s, for as long as it takes.
+export function reconnectDelay(attempt: number): number {
+  return Math.min(1000 * 2 ** attempt, 10_000);
+}
+// If the call itself drops, the browser often repairs it alone within a few
+// seconds. We give it this long before stepping in.
+const CALL_REPAIR_WAIT = 4000;
+// After each repair attempt, how long to wait before trying the next one.
+const CALL_RETRY_WAIT = 10_000;
+// The backend closes a connection with this code when the same role opened the
+// session somewhere else (another tab or device). Then we must not reconnect,
+// or the two pages would keep pushing each other out. Codes 4000-4999 are free
+// for apps to use; the backend uses the same number (REPLACED_CLOSE_CODE in rooms.py).
+const REPLACED_CLOSE_CODE = 4000;
+
 // What staff filled in for this session. Both can be empty.
 export type Ride = { companionName: string; place: string };
 
@@ -85,7 +117,21 @@ type SignalMessage =
   | RiderQuestion // from the backend: show a question on the rider's screen
   | { type: "close-question" } // from the backend: take the question away
   | { type: "ride-ended"; early: boolean } // from the backend: staff ended the ride
-  | { type: "offer"; description: RTCSessionDescriptionInit }
+  | { type: "video-level"; level: VideoLevel } // "please send me this much video" (videoFallback.ts)
+  // To the backend only, every 2 seconds: how the call is going (backend/app/connection.py).
+  | {
+      type: "connection-report";
+      quality: Quality;
+      video: VideoLevel;
+      round_trip_ms: number | null;
+      loss_percent: number | null;
+      simulated: boolean;
+    }
+  // From staff's test tools: pretend the connection is weak or poor (null: stop
+  // pretending), or cut the link to the backend once ("drop").
+  | { type: "simulate"; condition: Simulation | null | "drop" }
+  // restart: true means "same call, new network route" (an ICE restart).
+  | { type: "offer"; description: RTCSessionDescriptionInit; restart?: boolean }
   | { type: "answer"; description: RTCSessionDescriptionInit }
   | { type: "ice-candidate"; candidate: RTCIceCandidateInit };
 
@@ -95,6 +141,14 @@ export function useVideoCall(role: Role, code: string) {
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [ride, setRide] = useState<Ride | null>(null);
   const [stats, setStats] = useState<CallStats | null>(null);
+  // Green, amber or red (see connectionQuality.ts), or null before we know.
+  const [quality, setQuality] = useState<Quality | null>(null);
+  // How much video we asked the other person to send us, and how much they
+  // asked us to send them (see videoFallback.ts).
+  const [incomingVideo, setIncomingVideo] = useState<VideoLevel>("full");
+  const [outgoingVideo, setOutgoingVideo] = useState<VideoLevel>("full");
+  // True while staff are simulating a bad connection (test tools).
+  const [simulated, setSimulated] = useState(false);
   // The rider's pedaling speed in rpm, or null when staff aren't sending it.
   const [cadence, setCadence] = useState<number | null>(null);
   // The question the rider should see now, or null.
@@ -108,18 +162,75 @@ export function useVideoCall(role: Role, code: string) {
     let peer: RTCPeerConnection | null = null;
     let camera: MediaStream | null = null;
     let previousTotals: Totals | null = null; // from the last measurement
+    let readings: Quality[] = []; // the latest quality readings, oldest first
+    let shownQuality: Quality | null = null; // the colour shown now
+    let incomingLevel: VideoLevel = "full"; // the video level we asked for
+    let levelReadings: Quality[] = []; // readings since that level last changed
     let ended = false; // true once staff have ended the ride
+    let reconnectAttempt = 0; // how many times in a row we tried to reach the backend
+    let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+    let repairTimer: ReturnType<typeof setTimeout> | undefined; // see repairCall()
+    let routeRestartTried = false; // see repairCall()
+    let simulation: Simulation | null = null; // a pretend bad connection, from staff
 
     function send(message: SignalMessage) {
-      socket?.send(JSON.stringify(message));
+      // Messages sent while the link is down are lost. That is fine: after
+      // reconnecting, the call is set up again from the start.
+      if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+    }
+
+    function stopRepairing() {
+      clearTimeout(repairTimer);
+      repairTimer = undefined;
+      routeRestartTried = false;
+    }
+
+    // Try to repair the call in "delay" milliseconds, unless already planned.
+    // Only the companion does this: it is the one who calls, so it is also the
+    // one who calls back. The rider never has to do anything.
+    function repairLater(delay: number) {
+      if (role !== "companion" || repairTimer !== undefined) return;
+      repairTimer = setTimeout(() => {
+        repairTimer = undefined;
+        repairCall().catch((error) => console.warn("Could not repair the call:", error));
+      }, delay);
+    }
+
+    // Two ways to repair a call, gentle one first:
+    // 1. ICE restart: keep the same call, but look for a new network route
+    //    (for example the phone moved from Wi-Fi to mobile data).
+    // 2. If that didn't work, hang up and call again from the start.
+    // We keep alternating between the two every 10 seconds until it works.
+    async function repairCall() {
+      const connection = peer;
+      if (stopped || ended || !connection || connection.connectionState === "connected") return;
+      if (!routeRestartTried && connection.signalingState === "stable") {
+        routeRestartTried = true;
+        const offer = await connection.createOffer({ iceRestart: true });
+        if (connection !== peer) return; // replaced while we were waiting
+        await connection.setLocalDescription(offer);
+        send({ type: "offer", description: connection.localDescription!.toJSON(), restart: true });
+      } else {
+        await sendOffer(); // a brand-new call
+      }
+      repairLater(CALL_RETRY_WAIT);
     }
 
     function closePeer() {
+      stopRepairing();
       peer?.close();
       peer = null;
       previousTotals = null;
+      readings = [];
+      shownQuality = null;
+      // A new call always starts with full video, on both sides.
+      incomingLevel = "full";
+      levelReadings = [];
       setRemoteStream(null);
       setStats(null);
+      setQuality(null);
+      setIncomingVideo("full");
+      setOutgoingVideo("full");
     }
 
     // Measure the call every 2 seconds while it is connected.
@@ -130,7 +241,41 @@ export function useVideoCall(role: Role, code: string) {
       // The call may have ended or restarted while we were waiting.
       if (stopped || connection !== peer) return;
       previousTotals = result.totals;
-      setStats(result.stats);
+      setStats(result.stats); // the readout always shows the real numbers
+
+      // During a simulation, the colour is decided from pretend numbers.
+      const measured = simulation ? simulateStats(result.stats, simulation) : result.stats;
+
+      // Rate this reading, keep only the last few, and decide the colour.
+      const reading = rateReading(measured);
+      if (reading) readings = [...readings, reading].slice(-READINGS_TO_CHANGE);
+      shownQuality = smoothQuality(shownQuality, readings);
+      setQuality(shownQuality);
+
+      // Audio-first fallback: decide how much video to ask the other side for.
+      if (reading) levelReadings = [...levelReadings, reading].slice(-READINGS_TO_RECOVER);
+      const level = nextVideoLevel(incomingLevel, shownQuality, levelReadings);
+      if (level !== incomingLevel) {
+        incomingLevel = level;
+        levelReadings = []; // the next step up needs a fresh good spell
+        setIncomingVideo(level);
+        send({ type: "video-level", level });
+      }
+
+      // Tell the backend, so staff can see it and it is saved for the report.
+      if (shownQuality) {
+        const losses = [measured.lossPercent, measured.audioLossPercent].filter(
+          (value) => value !== null,
+        );
+        send({
+          type: "connection-report",
+          quality: shownQuality,
+          video: incomingLevel,
+          round_trip_ms: measured.roundTripMs,
+          loss_percent: losses.length > 0 ? Math.max(...losses) : null,
+          simulated: simulation !== null,
+        });
+      }
       // Next.js copies browser messages into the dev server's log, so we can
       // read the numbers from both devices on the laptop.
       if (process.env.NODE_ENV === "development") {
@@ -140,6 +285,27 @@ export function useVideoCall(role: Role, code: string) {
     const measureTimer = setInterval(() => {
       measure().catch((error) => console.warn("Could not measure the call:", error));
     }, 2000);
+
+    // The other side asked us to send more or less video. We change the
+    // picture we send without touching the sound, and without restarting the
+    // call. An "encoding" is the browser's setting for how it sends a track:
+    // - active: false stops sending video completely
+    // - scaleResolutionDownBy: 2 sends half the width and half the height
+    // - maxBitrate: the most data per second the video may use
+    async function sendVideoLevel(level: VideoLevel) {
+      const connection = peer;
+      const sender = connection?.getSenders().find((s) => s.track?.kind === "video");
+      if (!sender) return;
+      const parameters = sender.getParameters();
+      const encoding = parameters.encodings?.[0];
+      if (!encoding) return; // the call isn't fully set up yet
+      encoding.active = level !== "off";
+      encoding.scaleResolutionDownBy = level === "low" ? 2 : 1;
+      if (level === "low") encoding.maxBitrate = LOW_VIDEO_BITRATE;
+      else delete encoding.maxBitrate; // no limit: the browser decides
+      await sender.setParameters(parameters);
+      if (connection === peer) setOutgoingVideo(level);
+    }
 
     // RTCPeerConnection is the browser's built-in object for a WebRTC call.
     // We make a fresh one for every new call attempt.
@@ -166,9 +332,20 @@ export function useVideoCall(role: Role, code: string) {
 
       connection.onconnectionstatechange = () => {
         if (connection !== peer) return; // an old call that we already replaced
-        if (connection.connectionState === "connected") setStatus("connected");
-        if (["disconnected", "failed"].includes(connection.connectionState)) {
+        if (connection.connectionState === "connected") {
+          setStatus("connected");
+          stopRepairing(); // it worked
+        }
+        // "disconnected" often heals by itself, so wait a few seconds first.
+        // "failed" means the browser gave up: repair at once.
+        if (connection.connectionState === "disconnected") {
           setStatus("interrupted");
+          repairLater(CALL_REPAIR_WAIT);
+        }
+        if (connection.connectionState === "failed") {
+          setStatus("interrupted");
+          stopRepairing();
+          repairLater(0);
         }
       };
 
@@ -192,6 +369,7 @@ export function useVideoCall(role: Role, code: string) {
 
       switch (message.type) {
         case "welcome":
+          reconnectAttempt = 0; // we are back in the room
           // We just joined the room. Is the other person already here?
           // (Staff may be here too, but they are not part of the call.)
           if (message.others.includes(partner)) {
@@ -225,6 +403,21 @@ export function useVideoCall(role: Role, code: string) {
           setCadence(message.rpm);
           break;
 
+        case "video-level":
+          await sendVideoLevel(message.level);
+          break;
+
+        case "simulate":
+          if (message.condition === "drop") {
+            // Cut our own link, as if the Wi-Fi dropped. socket.onclose then
+            // reconnects, exactly as after a real drop.
+            socket?.close();
+          } else {
+            simulation = message.condition;
+            setSimulated(simulation !== null);
+          }
+          break;
+
         case "ask-mood":
         case "ask-exertion":
           setQuestion(message);
@@ -246,8 +439,9 @@ export function useVideoCall(role: Role, code: string) {
           break;
 
         case "offer": {
-          // Only the rider receives offers. Reply with an answer.
-          const connection = createPeer();
+          // Only the rider receives offers. Reply with an answer. For an ICE
+          // restart we keep the same call; otherwise we start a fresh one.
+          const connection = message.restart && peer ? peer : createPeer();
           await connection.setRemoteDescription(message.description);
           await connection.setLocalDescription(await connection.createAnswer());
           send({ type: "answer", description: connection.localDescription!.toJSON() });
@@ -300,7 +494,12 @@ export function useVideoCall(role: Role, code: string) {
       }
       setLocalStream(camera);
 
-      // 3. Join the room through the WebSocket.
+      // 3. Join the room.
+      openSocket();
+    }
+
+    // Join the room through the WebSocket (again, after a lost link).
+    function openSocket() {
       socket = new WebSocket(`${websocketUrl()}/rooms/${code}/ws?role=${role}`);
 
       // Messages are handled strictly one after another (a "queue" of
@@ -314,12 +513,50 @@ export function useVideoCall(role: Role, code: string) {
           .catch((error) => console.error("Signaling error:", error));
       };
 
-      socket.onclose = () => {
+      socket.onclose = (event) => {
         if (stopped || ended) return;
+        // The call is set up again from the start once we are back in the room.
         closePeer();
         setCadence(null);
-        setStatus("disconnected");
+        if (event.code === REPLACED_CLOSE_CODE) {
+          setStatus("disconnected"); // opened somewhere else: don't fight over it
+          return;
+        }
+        setStatus("interrupted");
+        reconnectTimer = setTimeout(reconnect, reconnectDelay(reconnectAttempt));
+        reconnectAttempt += 1;
       };
+    }
+
+    // Before joining again, check the room still exists and the ride hasn't
+    // ended while we were away. The backend keeps rooms in memory, so after a
+    // backend restart the room is gone.
+    async function reconnect() {
+      try {
+        const response = await fetch(`${apiUrl()}/rooms/${code}`);
+        if (stopped) return;
+        if (response.status === 404) {
+          setStatus("room-not-found");
+          return;
+        }
+        if (!response.ok) throw new Error(`status ${response.status}`);
+        const room = await response.json();
+        if (stopped) return;
+        if (room.ride?.ended_at) {
+          ended = true;
+          camera?.getTracks().forEach((track) => track.stop());
+          setLocalStream(null);
+          setStatus(room.ride.stop_reason === "finished" ? "finished" : "stopped");
+          return;
+        }
+      } catch {
+        // Still can't reach the backend: try again a bit later.
+        if (stopped) return;
+        reconnectTimer = setTimeout(reconnect, reconnectDelay(reconnectAttempt));
+        reconnectAttempt += 1;
+        return;
+      }
+      openSocket();
     }
 
     start();
@@ -328,11 +565,26 @@ export function useVideoCall(role: Role, code: string) {
     return () => {
       stopped = true;
       clearInterval(measureTimer);
+      clearTimeout(reconnectTimer);
+      stopRepairing();
       socket?.close();
       peer?.close();
       camera?.getTracks().forEach((track) => track.stop());
     };
   }, [role, code]);
 
-  return { status, localStream, remoteStream, ride, stats, cadence, question, setQuestion };
+  return {
+    status,
+    localStream,
+    remoteStream,
+    ride,
+    stats,
+    quality,
+    incomingVideo,
+    outgoingVideo,
+    simulated,
+    cadence,
+    question,
+    setQuestion,
+  };
 }

@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from app import alerts, checkins, rooms
+from app import alerts, checkins, connection, rooms
 from app.config import FRONTEND_ORIGINS
 from app.database import database_is_reachable, get_db
 from app.models import Event, RideSession
@@ -156,6 +156,10 @@ def get_room(code: str, db: Database) -> dict:
         "companion_name": room.companion_name,
         "place": room.place,
         "ride": ride_details(ride, room) if ride else None,
+        # The latest connection report of each phone, or null if it isn't in
+        # the call right now (see connection.py).
+        "connection": {role: room.connection.get(role) for role in connection.REPORTING_ROLES},
+        "simulation": room.simulation,
     }
 
 
@@ -298,6 +302,7 @@ async def stop_ride(code: str, stop: Stop, db: Database) -> dict:
     early = stop.reason != "finished"
     ride.ended_at = datetime.now(UTC)
     ride.stop_reason = stop.reason
+    room.ended = True
     db.add(Event(session_id=ride.id, type="stop", value={"reason": stop.reason, "early": early}))
     db.commit()
 
@@ -356,6 +361,34 @@ async def save_cadence(code: str, sample: Cadence, db: Database) -> dict:
     db.add(Event(session_id=ride.id, type="cadence", value={"rpm": sample.rpm}))
     db.commit()
     return {"saved": True}
+
+
+class Simulation(BaseModel):
+    """A test tool for staff: pretend the connection is bad, to see what happens.
+
+    - weak / poor: both phones pretend their measurements are that bad, until
+      staff choose "off" again. Everything else (video fallback, staff panel,
+      saving) then works exactly as for a real bad connection.
+    - drop: both phones cut their own link to the backend once, as if the
+      Wi-Fi dropped. They should reconnect by themselves.
+    """
+
+    condition: Literal["off", "weak", "poor", "drop"]
+
+
+@app.post("/rooms/{code}/simulate")
+async def simulate(code: str, simulation: Simulation) -> dict:
+    """Staff switch a pretend bad connection on or off (see Simulation)."""
+    room = find_room(code)
+    if simulation.condition == "drop":
+        # A one-off: not remembered, so a phone that joins later isn't cut.
+        message = json.dumps({"type": "simulate", "condition": "drop"})
+    else:
+        room.simulation = None if simulation.condition == "off" else simulation.condition
+        message = json.dumps({"type": "simulate", "condition": room.simulation})
+    for role in connection.REPORTING_ROLES:
+        await room.send_to(role, message)
+    return {"simulation": room.simulation}
 
 
 class NotedAlert(BaseModel):
@@ -427,10 +460,11 @@ async def room_socket(websocket: WebSocket, code: str, role: str) -> None:
     old_websocket = room.peers.get(role)
     if old_websocket is not None:
         try:
-            await old_websocket.close()
+            await old_websocket.close(code=rooms.REPLACED_CLOSE_CODE)
         except Exception:
             pass  # It was already closed.
     room.peers[role] = websocket
+    room.joins[role] = room.joins.get(role, 0) + 1  # to count rejoins (see connection.py)
 
     # Tell the new browser who is already here, and tell the others it arrived.
     others = [other for other in room.peers if other != role]
@@ -438,12 +472,22 @@ async def room_socket(websocket: WebSocket, code: str, role: str) -> None:
     # A rider who joins late, or reloads the page, still gets the open question.
     if role == "rider" and room.question is not None:
         await websocket.send_json(room.question)
+    # A phone that joins during a simulation (or reloads) pretends too.
+    if role in connection.REPORTING_ROLES and room.simulation is not None:
+        await websocket.send_json({"type": "simulate", "condition": room.simulation})
     await room.send_to_others(role, json.dumps({"type": "peer-joined", "role": role}))
 
     try:
         # Wait for messages forever, and forward each one to the other browser.
         while True:
             message = await websocket.receive_text()
+            # Connection reports are for the backend and staff only: keep them
+            # here instead of passing them on.
+            if '"connection-report"' in message:
+                parsed = json.loads(message)
+                if isinstance(parsed, dict) and parsed.get("type") == "connection-report":
+                    connection.handle_report(room, role, parsed)
+                    continue
             await room.send_to_others(role, message)
     except WebSocketDisconnect:
         pass  # The browser closed the page or lost its connection.
@@ -451,4 +495,5 @@ async def room_socket(websocket: WebSocket, code: str, role: str) -> None:
         # Only clean up if we were not already replaced by a newer connection.
         if room.peers.get(role) is websocket:
             del room.peers[role]
+            room.connection.pop(role, None)  # its last report is out of date now
             await room.send_to_others(role, json.dumps({"type": "peer-left", "role": role}))
