@@ -1,0 +1,191 @@
+<!doctype html>
+<!-- The "stage" of the demo video, with a caption band at the bottom.
+     Two layouts: "solo" shows only the staff laptop, large (while the session
+     is created); "trio" shows the staff laptop, the rider's tablet and the
+     companion's phone side by side. A screen that is not being talked about
+     gets the class "dim" (greyed out). demo.spec.ts drives all of it. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>RideAlong demo</title>
+    <style>
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #f6f1e7;
+        font-family: Nunito, system-ui, sans-serif;
+        color: #1d2422;
+      }
+      .frame,
+      .label {
+        transition: all 0.8s ease;
+      }
+      .frame {
+        position: absolute;
+        transform-origin: 0 0;
+        border: 0;
+        border-radius: 28px;
+        box-shadow:
+          0 2px 0 #e4dccb,
+          0 0 0 2px #e4dccb;
+        background: #fffdf8;
+      }
+      .label {
+        position: absolute;
+        font-size: 22px;
+        font-weight: 800;
+        color: #4a504b;
+      }
+      #staff {
+        left: 30px;
+        top: 70px;
+        width: 1280px;
+        height: 1170px;
+        transform: scale(0.72);
+      }
+      body.solo #staff {
+        left: 192px;
+        top: 70px;
+        width: 1280px;
+        height: 700px;
+        transform: scale(1.2);
+      }
+      body.solo #rider,
+      body.solo #companion,
+      body.solo .label:not(#staff-label),
+      body.solo #chapter {
+        opacity: 0;
+      }
+      body.solo #staff-label {
+        left: 200px !important;
+      }
+      .dim {
+        filter: grayscale(1);
+        opacity: 0.35;
+      }
+      #rider {
+        left: 975px;
+        top: 70px;
+        width: 1024px;
+        height: 768px;
+        transform: scale(0.64);
+      }
+      #companion {
+        left: 1650px;
+        top: 70px;
+        width: 390px;
+        height: 844px;
+        transform: scale(0.58);
+      }
+      /* The report fills the stage above the caption, 1.4 times larger. */
+      #report {
+        left: 0;
+        top: 0;
+        width: 1372px;
+        height: 665px;
+        transform: scale(1.4);
+        border-radius: 0;
+        box-shadow: none;
+        background: #f6f1e7;
+        display: none;
+      }
+      #chapter {
+        position: absolute;
+        left: 985px;
+        top: 610px;
+        width: 880px;
+        font-size: 64px;
+        font-weight: 800;
+        color: #0b4f4c;
+      }
+      #chapter small {
+        display: block;
+        font-size: 28px;
+        font-weight: 600;
+        color: #4a504b;
+      }
+      #caption {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 150px;
+        box-sizing: border-box;
+        padding: 22px 120px;
+        background: #0b4f4c;
+        color: #fff;
+        font-size: 30px;
+        line-height: 1.35;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+      }
+      #title {
+        position: absolute;
+        inset: 0 0 150px 0;
+        background: #f6f1e7;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 24px;
+      }
+      #title h1 {
+        font-size: 120px;
+        margin: 0;
+      }
+      #title p {
+        font-size: 40px;
+        margin: 0;
+        max-width: 1300px;
+        text-align: center;
+      }
+      #title .small {
+        font-size: 28px;
+        color: #4a504b;
+      }
+      .logo {
+        width: 140px;
+        height: 140px;
+        border-radius: 50%;
+        background: #0b4f4c;
+        color: #fff;
+        font-size: 80px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 0 0 12px #f3c9a6;
+      }
+    </style>
+  </head>
+  <body class="solo">
+    <span class="label" id="staff-label" style="left: 40px; top: 28px">Staff laptop</span>
+    <span class="label" id="rider-label" style="left: 985px; top: 28px"
+      >Rider&rsquo;s tablet (by the exercise bike)</span
+    >
+    <span class="label" id="companion-label" style="left: 1660px; top: 28px"
+      >Companion&rsquo;s phone</span
+    >
+    <iframe id="staff" class="frame" title="Staff"></iframe>
+    <iframe id="rider" class="frame" title="Rider" allow="camera; microphone; autoplay"></iframe>
+    <iframe
+      id="companion"
+      class="frame"
+      title="Companion"
+      allow="camera; microphone; autoplay"
+    ></iframe>
+    <iframe id="report" class="frame" title="Report"></iframe>
+    <div id="chapter"></div>
+    <div id="title">
+      <div class="logo">R</div>
+      <h1>RideAlong</h1>
+      <p>A live cycling companion for older adults in care homes</p>
+      <p class="small">Learning prototype · not a medical device · no real patient data</p>
+    </div>
+    <div id="caption"></div>
+  </body>
+</html>

@@ -10,7 +10,11 @@ Existing products for care homes, such as Motiview and BikeAround, play pre-reco
 
 **What it shows I can do:** real-time video (WebRTC) with graceful fallback to audio, Bluetooth sensor parsing, a clinical safety design (perceived exertion instead of heart rate, red-flag stop criteria, mood check), interfaces for people with cognitive impairment, poor sight and hearing loss, automated accessibility tests in CI, and research-ready data with privacy by design.
 
-**Demo video (2 min):** _TODO: link to screen recording._
+**Demo video (about 3 minutes, with narration):** [watch docs/demo.mp4](docs/demo.mp4)
+
+[![A frame of the demo video: the staff laptop, the rider's tablet and the companion's phone side by side, with a caption](docs/screenshots/demo-poster.jpg)](docs/demo.mp4)
+
+The video is recorded automatically: a script plays a whole ride in the real app, from the home page to the report (staff, rider and companion side by side, with the part being explained lit up) while Kokoro, an open-source voice that runs on the laptop, reads the narration (the Mac voice if Kokoro is not set up). To change the words, edit `frontend/demo/script.ts` and run `npm run demo-video` in `frontend/` (needs macOS for the voice and `ffmpeg`).
 
 ## 2. Screenshots
 
@@ -30,7 +34,9 @@ The staff page follows the ride in three steps. During the ride everything stays
 |---|---|
 | ![Key numbers, mood before and after, pedaling and exertion chart](docs/screenshots/report.png) | ![The rider's video, the rider's pedaling in rpm and the call quality](docs/screenshots/companion.png) |
 
-The video in the screenshots is a drawn riverside path used as a fake camera, not real footage. Both "cameras" show the same drawing, so on the companion's phone the rider's video looks like the route too. Retake all screenshots with `npm run screenshots` in `frontend/` (needs `ffmpeg`).
+The camera pictures in the screenshots and the demo video are free stock footage, not a real RideAlong ride: a first-person ride along a riverside path as the companion's camera, and an older man on an exercise bike as the rider's camera (credits below). A small recording-only script plays each clip as that screen's camera (`frontend/demo/realCameras.ts`). To retake everything, run in `frontend/`: `npm run demo-footage` once (downloads the clips, about 90 MB), then `npm run screenshots` and `npm run demo-video` (needs `ffmpeg`). Without the clips, the screenshots fall back to a drawn riverside path.
+
+**Footage credits:** riverside ride, [Pexels video 41726243](https://www.pexels.com/video/41726243/); man on an exercise bike, [Pexels video 6892538](https://www.pexels.com/video/6892538/). Both are used under the [Pexels licence](https://www.pexels.com/license/).
 
 The look ("warm companion": cream, deep teal, soft peach, rounded cards, the round Nunito font) was chosen to feel like a friendly visit rather than a hospital machine. It was picked from three mocked-up directions after looking at existing care-home cycling products, senior tablets and tele-rehab dashboards.
 

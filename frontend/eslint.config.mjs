@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The Python environment of the demo video voice.
+    "demo/kokoro/.venv/**",
   ]),
 ]);
 

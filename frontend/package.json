@@ -10,7 +10,9 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "e2e": "playwright test",
-    "screenshots": "playwright test -c playwright.screenshots.config.ts"
+    "screenshots": "playwright test -c playwright.screenshots.config.ts",
+    "demo-video": "playwright test -c playwright.demo.config.ts && node demo/mux.mjs",
+    "demo-footage": "node demo/footage.mjs"
   },
   "dependencies": {
     "next": "16.5.1",

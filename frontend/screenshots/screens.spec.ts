@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { useRealCameras } from "../demo/realCameras";
 import { createRoom } from "../e2e/helpers";
 
 // Not a test: a script that walks through a ride and saves a picture of each
@@ -14,6 +15,7 @@ test("take the README screenshots", async ({ page: home, context, request }) => 
   await expect(home.getByText("Backend and database are running.")).toBeVisible();
   await home.screenshot({ path: `${OUT}/home.png`, fullPage: true });
 
+  await useRealCameras(context); // real footage instead of the drawing, if downloaded
   const code = await createRoom(request);
   const staff = await context.newPage();
   const rider = await context.newPage();
@@ -27,6 +29,9 @@ test("take the README screenshots", async ({ page: home, context, request }) => 
   await companion.goto(`/companion/${code}`);
   await companion.getByRole("button", { name: "Join the ride" }).click();
   await expect(rider.getByRole("status")).toHaveText("Marco is here with you.");
+  // A call starts at low quality and sharpens as it measures the network:
+  // give it a few seconds, so the videos look as they do in a real ride.
+  await rider.waitForTimeout(12_000);
 
   // Step 1 on the staff page: share the links, check the call, choose the limits.
   await expect(staff.getByText("Good connection").first()).toBeVisible();

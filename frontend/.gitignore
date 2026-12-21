@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# The demo video voice (demo/kokoro): its Python environment
+/demo/kokoro/.venv/
+/demo/footage/
