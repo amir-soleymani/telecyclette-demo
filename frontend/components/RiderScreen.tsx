@@ -48,7 +48,7 @@ const PEDALING_RPM = 10;
 const CAN_TRY_AGAIN: CallStatus[] = ["camera-error", "disconnected"];
 
 const focusRing =
-  "focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-white";
+  "focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink";
 
 // The older person's screen (design rules in PLAN.md 4.4). It joins by itself
 // and has the same layout all the time: who they ride with at the top, the
@@ -115,21 +115,21 @@ export default function RiderScreen({ code }: { code: string }) {
         : message;
 
   return (
-    <main className="flex h-dvh flex-col bg-black text-white">
-      <header className="flex items-center gap-4 p-4">
+    <main className="flex h-dvh flex-col gap-4 bg-canvas p-4 text-ink sm:gap-5 sm:p-6">
+      <header className="flex items-center gap-5">
         {/* The first letter of the name, until we have photos (a later phase). */}
         {ride?.companionName && (
           <span
             aria-hidden="true"
-            className="flex size-18 shrink-0 items-center justify-center rounded-full bg-white text-4xl font-bold text-black"
+            className="flex size-18 shrink-0 items-center justify-center rounded-full bg-brand text-4xl font-extrabold text-white ring-6 ring-peach"
           >
             {ride.companionName[0].toUpperCase()}
           </span>
         )}
-        <h1 className="text-3xl font-bold wrap-anywhere sm:text-4xl">{title}</h1>
+        <h1 className="text-3xl font-extrabold wrap-anywhere sm:text-4xl">{title}</h1>
       </header>
 
-      <div className="relative min-h-0 flex-1">
+      <div className="relative min-h-0 flex-1 overflow-hidden rounded-[2rem] bg-ink">
         <VideoView
           stream={remoteStream}
           label={`Live video from ${name}`}
@@ -148,14 +148,14 @@ export default function RiderScreen({ code }: { code: string }) {
           message && (
             // The video stays on the page underneath this box, hidden but
             // still playing, so the companion's voice keeps coming through.
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-8 overflow-auto bg-black p-6">
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-8 overflow-auto bg-card p-6">
               {/* Instead of a frozen picture: who is with them (the first
                   letter of the name, until we have photos). */}
               {pictureOff && ride?.companionName && (
                 <span
                   aria-hidden="true"
                   data-testid="companion-picture"
-                  className="flex size-40 shrink-0 items-center justify-center rounded-full bg-white text-8xl font-bold text-black"
+                  className="flex size-40 shrink-0 items-center justify-center rounded-full bg-brand text-8xl font-extrabold text-white ring-8 ring-peach"
                 >
                   {ride.companionName[0].toUpperCase()}
                 </span>
@@ -166,7 +166,7 @@ export default function RiderScreen({ code }: { code: string }) {
             </div>
           )
         )}
-        {/* Gentle feedback while the rider pedals: a soft green glow around the
+        {/* Gentle feedback while the rider pedals: a soft peach glow around the
             video. No numbers or scores, so it never feels like a race. It fades in
             and out over 2 seconds ("transition"), or at once for people who asked
             their device for less motion ("motion-reduce"). aria-hidden: it is only
@@ -174,7 +174,7 @@ export default function RiderScreen({ code }: { code: string }) {
         <div
           aria-hidden="true"
           data-testid="pedaling-glow"
-          className={`pointer-events-none absolute inset-0 shadow-[inset_0_0_64px_16px_rgb(134_239_172/0.7)] transition-opacity duration-2000 motion-reduce:transition-none ${pedaling ? "opacity-100" : "opacity-0"}`}
+          className={`pointer-events-none absolute inset-0 rounded-[2rem] shadow-[inset_0_0_0_10px_var(--color-peach),inset_0_0_64px_16px_rgb(243_201_166/0.7)] transition-opacity duration-2000 motion-reduce:transition-none ${pedaling ? "opacity-100" : "opacity-0"}`}
         />
       </div>
 
@@ -184,7 +184,7 @@ export default function RiderScreen({ code }: { code: string }) {
         {spokenMessage ?? `${name} is here with you.`}
       </p>
 
-      <footer className="flex flex-wrap items-center justify-center gap-6 p-4">
+      <footer className="flex flex-wrap items-center justify-center gap-6">
         {soundBlocked && (
           <MainButton
             onClick={() => {
@@ -201,7 +201,7 @@ export default function RiderScreen({ code }: { code: string }) {
         <button
           type="button"
           onClick={() => readAloud(spokenMessage ? `${title}. ${spokenMessage}` : title)}
-          className={`min-h-18 rounded-xl border-4 border-white px-8 text-2xl font-semibold text-white ${focusRing}`}
+          className={`min-h-18 rounded-3xl border-4 border-brand bg-card px-10 text-2xl font-bold text-brand ${focusRing}`}
         >
           Read aloud
         </button>
@@ -216,7 +216,7 @@ function MainButton({ onClick, children }: { onClick: () => void; children: stri
     <button
       type="button"
       onClick={onClick}
-      className={`min-h-18 rounded-xl bg-white px-12 text-3xl font-bold text-black ${focusRing}`}
+      className={`min-h-18 rounded-3xl bg-brand px-12 text-3xl font-extrabold text-white ${focusRing}`}
     >
       {children}
     </button>

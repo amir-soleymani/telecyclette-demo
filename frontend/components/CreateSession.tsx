@@ -52,12 +52,12 @@ export default function CreateSession() {
       />
       <button
         type="submit"
-        className="rounded-xl bg-blue-800 px-8 py-4 text-xl font-semibold text-white hover:bg-blue-900 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-blue-800"
+        className="rounded-2xl bg-brand px-8 py-4 text-xl font-bold text-white hover:bg-brand-dark focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-brand"
       >
         Create session
       </button>
       {error && (
-        <p role="alert" className="text-lg text-red-800">
+        <p role="alert" className="text-lg text-danger">
           Could not create the session. Is the backend running?
         </p>
       )}
@@ -81,7 +81,7 @@ function TextField({ label, value, onChange, maxLength }: TextFieldProps) {
         onChange={(event) => onChange(event.target.value)}
         maxLength={maxLength}
         autoComplete="off"
-        className="rounded-lg border-2 border-gray-900 px-4 py-3 text-xl"
+        className="rounded-xl border-2 border-ink bg-card px-4 py-3 text-xl"
       />
     </label>
   );

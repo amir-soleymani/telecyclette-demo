@@ -35,8 +35,8 @@ const VIDEO_TEXT: Record<VideoLevel, string> = {
 export default function ConnectionPanel({ connection }: { connection: RoomConnection }) {
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-xl font-semibold">Call connection</h3>
-      <ul className="flex flex-col gap-1">
+      <h3 className="text-lg font-extrabold">Call connection</h3>
+      <ul className="flex flex-col gap-1 text-base">
         <Line who="Companion's phone" report={connection.companion} />
         <Line who="Rider's screen" report={connection.rider} />
       </ul>
@@ -48,7 +48,7 @@ function Line({ who, report }: { who: string; report: ConnectionReport | null })
   if (!report) {
     return (
       <li>
-        {who}: <span className="text-gray-700">not in the call</span>
+        {who}: <span className="text-muted">not in the call</span>
       </li>
     );
   }
@@ -56,15 +56,15 @@ function Line({ who, report }: { who: string; report: ConnectionReport | null })
     VIDEO_TEXT[report.video],
     report.round_trip_ms !== null && `delay ${report.round_trip_ms} ms`,
     report.simulated && "simulated",
-    report.rejoins > 0 && `reconnected ${report.rejoins} ${report.rejoins === 1 ? "time" : "times"}`,
+    report.rejoins > 0 &&
+      `reconnected ${report.rejoins} ${report.rejoins === 1 ? "time" : "times"}`,
   ].filter(Boolean);
 
   return (
     <li className="flex flex-wrap items-center gap-2" data-testid={`connection-${who}`}>
       {/* {" "} adds the spaces that screen readers (and copy-paste) need
           between the parts; the flex layout alone only adds visual gaps. */}
-      {who}:{" "}
-      {/* The word next to the dot matters: colour alone isn't enough. */}
+      {who}: {/* The word next to the dot matters: colour alone isn't enough. */}
       <span aria-hidden="true" className={`size-4 rounded-full ${DOT_COLOUR[report.quality]}`} />
       <strong>{QUALITY_TEXT[report.quality]}</strong> <span>({details.join(", ")})</span>
     </li>

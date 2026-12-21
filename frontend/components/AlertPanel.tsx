@@ -22,17 +22,13 @@ export default function AlertPanel({
   return (
     // role="alert": screen readers read a new alert out straight away. The box
     // is always on the page (empty when there is nothing), because a region
-    // that appears later may not be announced. "sticky top-0" keeps it at the
-    // top of the window even when staff have scrolled down to the cadence.
-    <div
-      role="alert"
-      aria-label="Suggestions for staff"
-      className="sticky top-0 z-10 flex flex-col gap-3"
-    >
+    // that appears later may not be announced. It sits at the top of
+    // the right-hand column, which stays in view while staff scroll.
+    <div role="alert" aria-label="Suggestions for staff" className="flex flex-col gap-3">
       {ride.alerts.map((alert) => (
         <div
           key={alert.key}
-          className="flex flex-col gap-3 rounded-xl border-4 border-amber-600 bg-amber-50 p-4 text-lg text-gray-900"
+          className="flex flex-col gap-3 rounded-3xl border-2 border-amber-600 bg-amber-50 p-5 text-lg text-ink"
         >
           <p>
             <strong>{alert.kind === "rest" ? "Suggestion: rest" : "Suggestion: finish"}.</strong>{" "}
@@ -41,7 +37,7 @@ export default function AlertPanel({
           <button
             type="button"
             onClick={() => noted(alert.key)}
-            className="self-start rounded-xl bg-gray-900 px-6 py-3 text-lg font-semibold text-white hover:bg-black focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-gray-900"
+            className="self-start rounded-2xl bg-ink px-6 py-3 text-lg font-semibold text-white hover:bg-black focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink"
           >
             Noted
           </button>

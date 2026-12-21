@@ -26,8 +26,9 @@ export default defineConfig({
   webServer: [
     {
       // A fresh SQLite database file for every test run (no PostgreSQL needed):
-      // delete the old one, create the tables with Alembic, then start the API.
-      command: `rm -f e2e-test.db && ${python} -m alembic upgrade head && ${python} -m uvicorn app.main:app --port 8100`,
+      // delete the old one, create the tables with Alembic, add the demo ride
+      // (for the report tests), then start the API.
+      command: `rm -f e2e-test.db && ${python} -m alembic upgrade head && ${python} -m app.seed && ${python} -m uvicorn app.main:app --port 8100`,
       cwd: "../backend",
       env: {
         FRONTEND_ORIGINS: FRONTEND,

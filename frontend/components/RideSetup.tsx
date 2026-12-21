@@ -8,11 +8,12 @@ import ConnectionPanel, { type RoomConnection } from "@/components/ConnectionPan
 import ExertionPanel from "@/components/ExertionPanel";
 import HeartRatePanel from "@/components/HeartRatePanel";
 import StopPanel from "@/components/StopPanel";
+import { card, outlineButton } from "@/lib/ui";
 import { MOOD_LABELS, type MoodLevel } from "@/lib/mood";
 import { formatTime, postToRoom, type Ride } from "@/lib/ride";
 
-// Before the ride: staff choose the soft limits (PLAN.md 4.3), then press
-// "Start the ride". The ride is saved in the database and a timer starts.
+// The staff panel for one ride, in three steps. Before the ride: staff check
+// the call and choose the soft limits (PLAN.md 4.3), then press "Start the ride". The ride is saved in the database and a timer starts.
 // The limits only lead to suggestions on this panel (AlertPanel); they never
 // stop the ride by themselves.
 
@@ -21,7 +22,13 @@ type Status = "loading" | "ready" | "starting" | "failed";
 const DURATION_CHOICES = [10, 15, 20, 30, 45, 60];
 const CEILING_CHOICES: ExertionLevel[] = [3, 4, 5];
 
-export default function RideSetup({ code }: { code: string }) {
+type RideSetupProps = {
+  code: string;
+  cadence: React.ReactNode; // the pedaling panel (it has its own state)
+  links: (large: boolean) => React.ReactNode; // the session code and links, large while setting up
+};
+
+export default function RideSetup({ code, cadence, links }: RideSetupProps) {
   const [ride, setRide] = useState<Ride | null>(null);
   const [connection, setConnection] = useState<RoomConnection | null>(null);
   const [status, setStatus] = useState<Status>("loading");
@@ -73,74 +80,161 @@ export default function RideSetup({ code }: { code: string }) {
     }
   }
 
+  // The page follows the ride in three steps: set up, ride, after. Which step
+  // it is comes from the saved ride itself (not started, running, ended), so a
+  // reload always opens the right one.
+  const step: Step = !ride ? "setup" : ride.ended_at ? "after" : "ride";
+
   return (
     <section aria-labelledby="ride-heading" className="flex flex-col gap-6">
-      <h2 id="ride-heading" className="text-2xl font-bold">
+      <h2 id="ride-heading" className="sr-only">
         Ride
       </h2>
+      <StepIndicator step={step} />
       {status === "loading" && <p className="text-lg">Loading…</p>}
       {status === "failed" && (
-        <p role="alert" className="text-lg text-red-800">
+        <p role="alert" className="text-lg text-danger">
           Could not reach the backend. Please reload the page.
         </p>
       )}
-      {ride ? (
-        <>
-          <AlertPanel code={code} ride={ride} onChange={setRide} />
-          <RideTimer ride={ride} age={age} />
-          {connection && !ride.ended_at && <ConnectionPanel connection={connection} />}
-          <StopPanel code={code} ride={ride} onChange={setRide} />
-          <MoodPanel code={code} ride={ride} onChange={setRide} />
-          <ExertionPanel code={code} ride={ride} onChange={setRide} />
-          {/* Only during the ride: when it ends, the panel closes and the sensor hangs up. */}
-          {!ride.ended_at && <HeartRatePanel code={code} age={age} />}
-        </>
-      ) : (
-        (status === "ready" || status === "starting") && (
-          <>
-            {/* Before the start too, to check the call works before riding. */}
-            {connection && <ConnectionPanel connection={connection} />}
-            <form onSubmit={startRide} className="flex flex-col items-start gap-6 text-lg">
-            <Choice
-              label="Longest ride time"
-              value={maxDuration}
-              onChange={setMaxDuration}
-              options={DURATION_CHOICES.map((minutes) => [minutes, `${minutes} minutes`])}
-            />
-            <Choice
-              label="Suggest a rest if the rider answers above"
-              value={ceiling}
-              onChange={(level) => setCeiling(level as ExertionLevel)}
-              options={CEILING_CHOICES.map((level) => [
-                level,
-                level === 5 ? "Very hard (only after two in a row)" : EXERTION_LABELS[level],
-              ])}
-            />
-            <label className="flex flex-col gap-2">
-              Rider&rsquo;s age (optional, for the heart-rate estimate)
-              <input
-                type="number"
-                inputMode="numeric"
-                min={40}
-                max={110}
-                value={age}
-                onChange={(event) => setAge(event.target.value)}
-                className="w-32 rounded-lg border-2 border-gray-900 px-4 py-3 text-xl"
-              />
-            </label>
-            <p>The age stays on this computer only. It is not saved in the database.</p>
-            <button
-              type="submit"
-              disabled={status === "starting"}
-              className="rounded-xl bg-green-800 px-8 py-4 text-xl font-semibold text-white hover:bg-green-900 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-green-800"
-            >
-              Start the ride
-            </button>
-          </form>
-          </>
-        )
-      )}
+      {step !== "setup" && links(false)}
+
+      {/* One layout for all three steps. Left: what is happening. Right: what
+          staff can do; on a laptop it stays in view while the left side
+          scrolls ("sticky"), so the red flags are always one tap away.
+          The pedaling panel keeps the same place from "Set up" to "Ride", so
+          React keeps it (and a connected Bluetooth sensor) when the ride starts. */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+        <div className="flex flex-col gap-6">
+          {step === "setup"
+            ? (status === "ready" || status === "starting") && (
+                <form
+                  onSubmit={startRide}
+                  className={`flex flex-col items-start gap-5 text-lg ${card}`}
+                >
+                  <h3 className="text-xl font-extrabold">Check the call</h3>
+                  {connection && <ConnectionPanel connection={connection} />}
+                  <p className="text-base text-muted">
+                    Both lines should be green before you start. You can start without the
+                    companion, for example to test the pedaling.
+                  </p>
+                  <h3 className="mt-2 text-xl font-extrabold">Safety limits</h3>
+                  <div className="flex flex-wrap gap-5">
+                    <Choice
+                      label="Longest ride time"
+                      value={maxDuration}
+                      onChange={setMaxDuration}
+                      options={DURATION_CHOICES.map((minutes) => [minutes, `${minutes} minutes`])}
+                    />
+                    <Choice
+                      label="Suggest a rest if the rider answers above"
+                      value={ceiling}
+                      onChange={(level) => setCeiling(level as ExertionLevel)}
+                      options={CEILING_CHOICES.map((level) => [
+                        level,
+                        level === 5
+                          ? "Very hard (only after two in a row)"
+                          : EXERTION_LABELS[level],
+                      ])}
+                    />
+                  </div>
+                  <label className="flex flex-col gap-2">
+                    Rider&rsquo;s age (optional, for the heart-rate estimate)
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={40}
+                      max={110}
+                      value={age}
+                      onChange={(event) => setAge(event.target.value)}
+                      className="w-32 rounded-xl border-2 border-ink bg-card px-4 py-2.5 text-xl"
+                    />
+                  </label>
+                  <p className="text-base text-muted">
+                    The age stays on this computer only. It is not saved in the database.
+                  </p>
+                  <button
+                    type="submit"
+                    disabled={status === "starting"}
+                    className="rounded-2xl bg-go px-8 py-4 text-xl font-bold text-white hover:bg-go-dark focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-go"
+                  >
+                    Start the ride
+                  </button>
+                </form>
+              )
+            : ride && (
+                <div className={`flex flex-col gap-5 ${card}`}>
+                  <RideTimer ride={ride} age={age} />
+                  {connection && step === "ride" && <ConnectionPanel connection={connection} />}
+                </div>
+              )}
+          {/* Pedaling and exertion side by side, like two dials. After the
+              ride the pedaling panel closes and its sensor hangs up. */}
+          <div className={`grid items-start gap-6 ${step === "ride" ? "md:grid-cols-2" : ""}`}>
+            {step !== "after" && cadence}
+            {ride && (
+              <div className={card}>
+                <ExertionPanel code={code} ride={ride} onChange={setRide} />
+              </div>
+            )}
+          </div>
+          {step === "ride" && (
+            <div className={card}>
+              <HeartRatePanel code={code} age={age} />
+            </div>
+          )}
+        </div>
+
+        <div className={`flex flex-col gap-6 ${step === "ride" ? "lg:sticky lg:top-6" : ""}`}>
+          {step === "setup" && links(true)}
+          {ride && step === "ride" && <AlertPanel code={code} ride={ride} onChange={setRide} />}
+          {ride && (
+            <div className={card}>
+              <StopPanel code={code} ride={ride} onChange={setRide} />
+            </div>
+          )}
+          {ride && (
+            <div className={card}>
+              <MoodPanel code={code} ride={ride} onChange={setRide} />
+            </div>
+          )}
+        </div>
+      </div>
     </section>
+  );
+}
+
+type Step = "setup" | "ride" | "after";
+
+const STEPS: [Step, string][] = [
+  ["setup", "Set up"],
+  ["ride", "Ride"],
+  ["after", "After"],
+];
+
+// "1 Set up · 2 Ride · 3 After", with the current step filled in. aria-current
+// tells screen readers which step is the current one.
+function StepIndicator({ step }: { step: Step }) {
+  const current = STEPS.findIndex(([key]) => key === step);
+  return (
+    <ol aria-label="Steps" className="flex flex-wrap items-center gap-3 text-lg">
+      {STEPS.map(([key, label], index) => (
+        <li
+          key={key}
+          aria-current={index === current ? "step" : undefined}
+          className={`flex items-center gap-2 rounded-full px-4 py-1.5 font-bold ${
+            index === current
+              ? "bg-brand text-white"
+              : index < current
+                ? "bg-brand-soft text-brand"
+                : "bg-card text-muted ring-1 ring-line"
+          }`}
+        >
+          <span aria-hidden="true">{index < current ? "✓" : index + 1}</span>
+          {label}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -161,20 +255,24 @@ function RideTimer({ ride, age }: { ride: Ride; age: string }) {
   const elapsedSeconds = Math.max(0, Math.floor((until - startedAt) / 1000));
 
   return (
-    <div className="flex flex-col gap-3 text-lg">
+    <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2 text-lg">
       <p>
         Ride time:{" "}
-        <strong className="text-5xl font-bold tabular-nums">{formatTime(elapsedSeconds)}</strong> of{" "}
-        {ride.max_duration_min} minutes
+        <strong className="text-5xl font-extrabold tabular-nums">
+          {formatTime(elapsedSeconds)}
+        </strong>{" "}
+        of {ride.max_duration_min} minutes
       </p>
-      <p>
-        Suggest a rest above: <strong>{EXERTION_LABELS[ride.exertion_ceiling]}</strong>
-      </p>
-      {age && (
+      <div className="text-base">
         <p>
-          Rider&rsquo;s age: <strong>{age}</strong>
+          Suggest a rest above: <strong>{EXERTION_LABELS[ride.exertion_ceiling]}</strong>
         </p>
-      )}
+        {age && (
+          <p>
+            Rider&rsquo;s age: <strong>{age}</strong>
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -194,12 +292,11 @@ function MoodPanel({
     if (updated) onChange(updated); // show the change at once, without waiting for the next check
   }
 
-  const buttonClass =
-    "self-start rounded-xl border-2 border-blue-800 px-6 py-3 text-lg font-semibold text-blue-800 hover:bg-blue-50 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-blue-800";
+  const buttonClass = outlineButton;
 
   return (
-    <div className="flex flex-col gap-3 text-lg">
-      <h3 className="text-xl font-bold">Mood</h3>
+    <div className="flex flex-col gap-2 text-lg">
+      <h3 className="text-xl font-extrabold">Mood</h3>
       <p>Before the ride: {moodText(ride.mood_before)}</p>
       <p>After the ride: {moodText(ride.mood_after)}</p>
       {/* role="status": screen readers announce it when the question changes. */}
@@ -213,13 +310,16 @@ function MoodPanel({
           Take the question away
         </button>
       ) : (
-        <button
-          type="button"
-          onClick={() => post("ask-mood", { moment: ride.mood_before ? "after" : "before" })}
-          className={buttonClass}
-        >
-          {ride.mood_before ? "Ask how they feel now (after)" : "Ask how they feel (before)"}
-        </button>
+        // Once both answers are in, there is nothing left to ask.
+        !ride.mood_after && (
+          <button
+            type="button"
+            onClick={() => post("ask-mood", { moment: ride.mood_before ? "after" : "before" })}
+            className={buttonClass}
+          >
+            {ride.mood_before ? "Ask how they feel now (after)" : "Ask how they feel (before)"}
+          </button>
+        )
       )}
     </div>
   );
@@ -244,7 +344,7 @@ function Choice({ label, value, onChange, options }: ChoiceProps) {
       <select
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
-        className="rounded-lg border-2 border-gray-900 bg-white px-4 py-3 text-xl"
+        className="rounded-xl border-2 border-ink bg-card px-4 py-2.5 text-xl"
       >
         {options.map(([optionValue, text]) => (
           <option key={optionValue} value={optionValue}>

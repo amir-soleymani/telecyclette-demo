@@ -9,12 +9,13 @@ import json
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import alerts, checkins, connection, rooms
+from app import alerts, checkins, connection, report, rooms
 from app.config import FRONTEND_ORIGINS
 from app.database import database_is_reachable, get_db
 from app.models import Event, RideSession
@@ -96,6 +97,8 @@ def ride_details(ride: RideSession, room: rooms.Room) -> dict:
     """What the staff page needs to know about a ride: timer, limits, answers so far."""
     question = room.question or {"type": "none"}
     return {
+        # The ride's number in the database, for the link to its report.
+        "session_id": ride.id,
         "started_at": as_utc(ride.started_at).isoformat(),
         # Both stay empty (null) until the ride ends (see stop_ride).
         "ended_at": as_utc(ride.ended_at).isoformat() if ride.ended_at else None,
@@ -426,6 +429,61 @@ async def answer_exertion(code: str, answer: ExertionAnswer, db: Database) -> di
     if room.question and room.question["type"] == "ask-exertion":
         room.question = None  # answered (the rider's screen has closed it already)
     return ride_details(ride, room)
+
+
+@app.get("/sessions")
+def list_sessions(db: Database) -> list[dict]:
+    """The finished rides, newest first, for the list of reports (at most 50)."""
+    finished = db.scalars(
+        select(RideSession)
+        .where(RideSession.ended_at.is_not(None))
+        .order_by(RideSession.started_at.desc())
+        .limit(50)
+    )
+    return [
+        {
+            "session_id": ride.id,
+            "rider": ride.rider.pseudonym if ride.rider else None,
+            "started_at": as_utc(ride.started_at).isoformat(),
+            "duration_min": report.minutes_between(ride.started_at, ride.ended_at),
+            "stop_reason": ride.stop_reason,
+        }
+        for ride in finished
+    ]
+
+
+def find_finished_ride(session_id: int, db: Session) -> RideSession:
+    """A ride that has ended, or 404. A report of a ride still going would be half empty."""
+    ride = db.get(RideSession, session_id)
+    if ride is None or ride.ended_at is None:
+        raise HTTPException(status_code=404, detail="No finished ride with this number")
+    return ride
+
+
+@app.get("/sessions/{session_id}/report")
+def session_report(session_id: int, db: Database) -> dict:
+    """The one-page session report (see report.py)."""
+    return report.build_report(find_finished_ride(session_id, db))
+
+
+@app.get("/sessions/{session_id}/export.json")
+def export_json(session_id: int, db: Database) -> list[dict]:
+    """Every event of the ride, for research (columns: docs/data-dictionary.md)."""
+    return report.export_rows(find_finished_ride(session_id, db))
+
+
+@app.get("/sessions/{session_id}/export.csv")
+def export_csv(session_id: int, db: Database) -> Response:
+    """The same events as a CSV file, which opens in Excel, R or pandas.
+
+    Content-Disposition "attachment" makes the browser download it as a file.
+    """
+    ride = find_finished_ride(session_id, db)
+    return Response(
+        content=report.export_csv(ride),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="ride-{ride.id}-events.csv"'},
+    )
 
 
 @app.websocket("/rooms/{code}/ws")

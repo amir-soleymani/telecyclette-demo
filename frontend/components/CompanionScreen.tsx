@@ -36,13 +36,11 @@ export default function CompanionScreen({ code }: Props) {
   if (!joined) {
     return (
       <main className="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center gap-8 px-6 text-center">
-        <h1 className="text-3xl font-bold">
-          Companion · session {code}
-        </h1>
+        <h1 className="text-3xl font-bold">Companion · session {code}</h1>
         <button
           type="button"
           onClick={() => setJoined(true)}
-          className="min-h-18 rounded-xl bg-blue-800 px-10 text-2xl font-semibold text-white hover:bg-blue-900 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-blue-800"
+          className="min-h-18 rounded-2xl bg-brand px-10 text-2xl font-bold text-white hover:bg-brand-dark focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-brand"
         >
           Join the ride
         </button>

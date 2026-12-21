@@ -1,0 +1,21 @@
+<!-- A drawn riverside path, used as the fake camera for the README screenshots
+     (it is an illustration, not real footage). 1280 x 720, like a phone camera. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9cc7de"/><stop offset="1" stop-color="#d9ecf2"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#sky)"/>
+  <circle cx="1040" cy="130" r="60" fill="#f7e3b0"/>
+  <path d="M0 330 Q 260 250 560 310 T 1280 280 L1280 720 L0 720 Z" fill="#a3c79a"/>
+  <path d="M0 400 Q 330 350 700 410 T 1280 380 L1280 720 L0 720 Z" fill="#7fae78"/>
+  <path d="M760 720 Q 900 520 1280 470 L1280 720 Z" fill="#5f97b5"/>
+  <path d="M770 720 Q 905 540 1280 490" stroke="#b9dcea" stroke-width="6" fill="none"/>
+  <path d="M380 720 Q 520 560 600 450 Q 625 418 650 450 Q 720 560 860 720 Z" fill="#cdbfa3"/>
+  <g fill="#4e7d52">
+    <circle cx="180" cy="330" r="55"/><circle cx="250" cy="315" r="45"/><circle cx="1120" cy="300" r="50"/>
+  </g>
+  <rect x="172" y="350" width="14" height="60" fill="#6b5236"/>
+  <rect x="1114" y="320" width="12" height="55" fill="#6b5236"/>
+</svg>

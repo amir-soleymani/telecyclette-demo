@@ -34,7 +34,7 @@ export default function BackendStatus() {
 
   // role="status" makes screen readers announce the text when it changes.
   return (
-    <p role="status" className="rounded-lg border-2 border-gray-900 px-4 py-3 text-lg">
+    <p role="status" className="rounded-xl border-2 border-ink bg-card px-4 py-3 text-lg">
       {messages[status]}
     </p>
   );

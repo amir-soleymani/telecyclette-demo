@@ -17,7 +17,7 @@ export default function ScaleQuestion({
   onAnswer: (value: number) => void;
 }) {
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 overflow-auto bg-black p-4">
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 overflow-auto bg-canvas p-4">
       <h2 id="rider-question" className="text-center text-4xl font-semibold sm:text-5xl">
         {question}
       </h2>
@@ -32,7 +32,7 @@ export default function ScaleQuestion({
             key={choice.value}
             type="button"
             onClick={() => onAnswer(choice.value)}
-            className="flex min-h-18 w-32 flex-col items-center gap-2 rounded-xl border-4 border-white p-3 text-2xl font-semibold text-white focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-white"
+            className="flex min-h-18 w-32 flex-col items-center gap-2 rounded-3xl border-4 border-ink bg-card p-3 text-2xl font-bold text-ink hover:bg-brand-soft focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink"
           >
             {choice.picture}
             {choice.label}

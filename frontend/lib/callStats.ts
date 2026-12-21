@@ -146,9 +146,7 @@ export async function readCallStats(
   if (previous) {
     const milliseconds = totals.time - previous.time;
     // bytes x 8 = bits, and bits per millisecond = kilobits per second.
-    receivedKbps = Math.round(
-      ((totals.bytesReceived - previous.bytesReceived) * 8) / milliseconds,
-    );
+    receivedKbps = Math.round(((totals.bytesReceived - previous.bytesReceived) * 8) / milliseconds);
     sentKbps = Math.round(((totals.bytesSent - previous.bytesSent) * 8) / milliseconds);
 
     // A late packet can first count as lost and then arrive, so never go below 0.
@@ -157,8 +155,7 @@ export async function readCallStats(
     lossPercent = percent(lost, expected);
 
     const audioLost = Math.max(0, totals.audioPacketsLost - previous.audioPacketsLost);
-    const audioExpected =
-      audioLost + totals.audioPacketsReceived - previous.audioPacketsReceived;
+    const audioExpected = audioLost + totals.audioPacketsReceived - previous.audioPacketsReceived;
     audioLossPercent = percent(audioLost, audioExpected);
     audioConcealedPercent = percent(
       Math.max(0, totals.audioSamplesConcealed - previous.audioSamplesConcealed),
@@ -186,9 +183,7 @@ export async function readCallStats(
       audioJitterMs: toMs(incomingAudio?.jitter),
       audioConcealedPercent,
       audioLevel:
-        incomingAudio?.audioLevel === undefined
-          ? null
-          : Math.round(incomingAudio.audioLevel * 100),
+        incomingAudio?.audioLevel === undefined ? null : Math.round(incomingAudio.audioLevel * 100),
       roundTripMs: toMs(pair?.currentRoundTripTime),
       route: localType && remoteType ? `${localType} > ${remoteType}` : null,
     },

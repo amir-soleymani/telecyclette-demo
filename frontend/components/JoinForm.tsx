@@ -16,19 +16,19 @@ export default function JoinForm() {
 
   return (
     <form onSubmit={join} className="flex flex-wrap items-end gap-4">
-      <label className="flex flex-col gap-2 text-lg">
+      <label className="flex w-full max-w-xs flex-col gap-2 text-lg">
         Session code
         <input
           value={code}
           onChange={(event) => setCode(event.target.value)}
           autoComplete="off"
           autoCapitalize="characters"
-          className="rounded-lg border-2 border-gray-900 px-4 py-3 font-mono text-2xl tracking-widest uppercase"
+          className="w-full rounded-xl border-2 border-ink bg-card px-4 py-3 font-mono text-2xl tracking-widest uppercase"
         />
       </label>
       <button
         type="submit"
-        className="rounded-xl bg-blue-800 px-8 py-4 text-xl font-semibold text-white hover:bg-blue-900 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-blue-800"
+        className="rounded-2xl bg-brand px-8 py-4 text-xl font-bold text-white hover:bg-brand-dark focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-brand"
       >
         Join as companion
       </button>

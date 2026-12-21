@@ -4,26 +4,42 @@ import { useSyncExternalStore } from "react";
 import CadencePanel from "@/components/CadencePanel";
 import RideSetup from "@/components/RideSetup";
 import TestToolsPanel from "@/components/TestToolsPanel";
+import { card } from "@/lib/ui";
 
-// The staff page for one session, e.g. /staff/K7M2QX: the code, the two links
-// to open, the ride's limits and timer, and the cadence. It has its own address, so reloading the page
+// The staff page for one session, e.g. /staff/K7M2QX: the ride panel in
+// three steps (RideSetup), and the test tools. It has its own address, so reloading the page
 // keeps everything.
 export default function StaffSession({ code }: { code: string }) {
   const origin = usePageOrigin();
   const companionLink = `${origin}/companion/${code}`;
   const riderLink = `${origin}/rider/${code}`;
 
-  return (
-    <div className="flex flex-col gap-10 text-lg">
-      <div className="flex flex-col gap-6">
+  // Large while setting up (staff need to open the links), then one quiet line.
+  function links(large: boolean) {
+    return (
+      <div
+        className={
+          large
+            ? `flex flex-wrap items-center gap-x-10 gap-y-4 ${card}`
+            : "flex flex-wrap items-baseline gap-x-8 gap-y-1 text-base"
+        }
+      >
+        {large && <h3 className="w-full text-xl font-extrabold">Share the links</h3>}
         <p>
-          Session code: <strong className="font-mono text-4xl tracking-widest">{code}</strong>
+          Session code:{" "}
+          <strong className={`font-mono tracking-widest ${large ? "text-3xl" : "text-xl"}`}>
+            {code}
+          </strong>
         </p>
         <SessionLink title="Companion (open on the phone)" href={companionLink} />
         <SessionLink title="Rider (open on the screen next to the bike)" href={riderLink} />
       </div>
-      <RideSetup code={code} />
-      <CadencePanel code={code} />
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6 text-lg">
+      <RideSetup code={code} cadence={<CadencePanel code={code} />} links={links} />
       <TestToolsPanel code={code} />
     </div>
   );
@@ -44,10 +60,10 @@ function usePageOrigin(): string {
 
 function SessionLink({ title, href }: { title: string; href: string }) {
   return (
-    <div>
-      <h2 className="font-semibold">{title}</h2>
+    <div className="text-base">
+      <h4 className="font-bold">{title}</h4>
       {/* target="_blank" opens a new tab, handy for testing on one laptop. */}
-      <a href={href} target="_blank" className="break-all text-blue-800 underline">
+      <a href={href} target="_blank" className="break-all text-brand underline">
         {href}
       </a>
     </div>

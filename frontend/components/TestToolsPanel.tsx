@@ -45,8 +45,8 @@ export default function TestToolsPanel({ code }: { code: string }) {
   }
 
   return (
-    <details className="rounded-xl border-2 border-gray-400 p-4">
-      <summary className="cursor-pointer text-xl font-semibold">
+    <details className="rounded-3xl bg-card p-6 shadow-[0_2px_0_var(--color-line)] ring-1 ring-line">
+      <summary className="cursor-pointer text-lg font-bold">
         Test tools: simulate a bad connection
       </summary>
       <div className="mt-4 flex flex-col gap-4">
@@ -55,7 +55,8 @@ export default function TestToolsPanel({ code }: { code: string }) {
           rider and companion would see.
         </p>
         <p role="status">
-          Simulation: {simulation ? `pretending the connection is ${simulation}` : "off (real connection)"}
+          Simulation:{" "}
+          {simulation ? `pretending the connection is ${simulation}` : "off (real connection)"}
         </p>
         <div className="flex flex-wrap gap-3">
           {CHOICES.map(({ condition, label }) => (
@@ -64,14 +65,14 @@ export default function TestToolsPanel({ code }: { code: string }) {
               type="button"
               onClick={() => choose(condition)}
               aria-pressed={condition === "drop" ? undefined : (simulation ?? "off") === condition}
-              className="rounded-lg border-2 border-gray-900 px-4 py-2 font-semibold aria-pressed:bg-gray-900 aria-pressed:text-white focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+              className="rounded-lg border-2 border-ink px-4 py-2 font-semibold aria-pressed:bg-brand aria-pressed:text-white focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-brand"
             >
               {label}
             </button>
           ))}
         </div>
         {failed && (
-          <p role="alert" className="text-red-800">
+          <p role="alert" className="text-danger">
             Could not reach the backend. Please try again.
           </p>
         )}

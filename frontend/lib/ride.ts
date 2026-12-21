@@ -17,6 +17,7 @@ export type Alert = {
 };
 
 export type Ride = {
+  session_id: number; // the ride's number, for the link to its report
   started_at: string; // when the ride started, in UTC, e.g. "2026-12-14T11:20:00+00:00"
   ended_at: string | null; // null while the ride goes on
   stop_reason: StopReason | null;

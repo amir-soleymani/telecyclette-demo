@@ -4,13 +4,45 @@
 
 ## 1. Summary
 
-_TODO: one paragraph on what RideAlong does and who it is for._
+RideAlong lets an older person in a care home go for a bike ride with someone they love, without leaving the building. The rider pedals an indoor exercise bike in front of a tablet. A family member or volunteer rides a real bike outdoors with a phone on the handlebars, and the rider sees the route live and talks with them. Care staff follow the ride on a simple safety panel: pedaling, how hard it feels to the rider, the connection, and a one-tap stop. After the ride, staff and family get a one-page report, and researchers get a clean CSV/JSON export.
+
+Existing products for care homes, such as Motiview and BikeAround, play pre-recorded videos or street maps in front of an exercise bike. RideAlong adds the missing piece: a *live*, familiar companion, plus the clinical safety layer that frail riders need.
+
+**What it shows I can do:** real-time video (WebRTC) with graceful fallback to audio, Bluetooth sensor parsing, a clinical safety design (perceived exertion instead of heart rate, red-flag stop criteria, mood check), interfaces for people with cognitive impairment, poor sight and hearing loss, automated accessibility tests in CI, and research-ready data with privacy by design.
 
 **Demo video (2 min):** _TODO: link to screen recording._
 
 ## 2. Screenshots
 
-_TODO: rider, companion and staff screens._
+| Rider: riding with Marco | Rider: "How hard does this feel?" |
+|---|---|
+| ![The rider's tablet: "Riding with Marco along the river", the live video framed by a soft peach glow, and a Read aloud button](docs/screenshots/rider-riding.png) | ![Five large faces from Very easy to Very hard](docs/screenshots/rider-exertion.png) |
+| **Rider: weak connection, voice only** | **Rider: mood before the ride** |
+| ![The companion's initial and "Marco is still with you. The picture will be back soon."](docs/screenshots/rider-picture-off.png) | ![Five mood faces from Very sad to Very happy](docs/screenshots/rider-mood.png) |
+
+The staff page follows the ride in three steps. During the ride everything stays on one screen, so staff see the whole picture at a glance and the red flags are always one tap away. Before and after, each step only shows what is needed then.
+
+| Staff, step 1: set up | Staff, step 2: ride | Staff, step 3: after |
+|---|---|---|
+| ![Check the call, safety limits, the pedaling check and the links to share](docs/screenshots/staff-setup.png) | ![Ride timer, connection, pedaling and exertion side by side, and the red flags in a column that stays in view](docs/screenshots/staff.png) | ![How the ride ended, the mood before and after, and the button to the report](docs/screenshots/staff-after.png) |
+
+| Session report | Companion (phone) |
+|---|---|
+| ![Key numbers, mood before and after, pedaling and exertion chart](docs/screenshots/report.png) | ![The rider's video, the rider's pedaling in rpm and the call quality](docs/screenshots/companion.png) |
+
+The video in the screenshots is a drawn riverside path used as a fake camera, not real footage. Both "cameras" show the same drawing, so on the companion's phone the rider's video looks like the route too. Retake all screenshots with `npm run screenshots` in `frontend/` (needs `ffmpeg`).
+
+The look ("warm companion": cream, deep teal, soft peach, rounded cards, the round Nunito font) was chosen to feel like a friendly visit rather than a hospital machine. It was picked from three mocked-up directions after looking at existing care-home cycling products, senior tablets and tele-rehab dashboards.
+
+### Try it in 5 minutes on one laptop
+
+1. Start everything: `docker compose up --build` (or Option B below), then open http://localhost:3000.
+2. **See a finished ride first.** Click **See the session reports** and open the demo ride (Rose, R-0042). It shows the 20-minute ride, the short rest at minute 11, one exertion check-in without an answer, and the mood going from Okay to Happy. Try **Download CSV**.
+3. **Start a live ride.** Click **Start a ride session**, type a companion name (e.g. Marco) and a place, and press **Create session**. The staff page opens on the **Set up** step.
+4. Open the **rider** link in a new tab: it joins by itself. Open the **companion** link in another tab and press **Join the ride**. Allow the camera and microphone. Each tab shows the other's video (the same webcam twice).
+5. On the staff tab, check both connection lines are green and press **Start the ride** (the page moves to the **Ride** step), answer the mood question on the rider tab, then move the **Simulated speed** slider to about 45 rpm: the rider's video gets a soft peach glow, and the companion sees the number.
+6. Press **Ask how hard it feels now** and answer on the rider tab. Open **Test tools** and press **Pretend poor**: after a few seconds the rider sees "Marco is still with you", and the sound keeps going.
+7. Press **Finish the ride**: the staff tab moves to the **After** step. Answer the "after" mood question on the rider tab, then click **Open the session report**.
 
 ## 3. Clinical design decisions
 
@@ -44,6 +76,7 @@ _TODO:_
 - **Bluetooth GATT parsing (cadence and heart rate)** _(draft, rewrite in my own words)_: the cadence sensor speaks the standard Bluetooth "Cycling Speed and Cadence" profile (service `0x1816`). The staff laptop connects to it with Web Bluetooth (Chrome or Edge) and listens to the "CSC Measurement" value (`0x2A5B`). The sensor doesn't send rpm: it sends a running count of pedal turns and the time of the last turn (in 1/1024 s). We work out rpm from how much both grew since the previous message, allowing for the 16-bit counters starting again from 0, and show 0 when no new turn arrives for 3 seconds. The parsing is in small pure functions (`frontend/lib/cadence.ts`) with tests that feed them hand-made byte messages. The sensor connects to the staff laptop rather than the rider's screen, so the rider never has to deal with pairing. Staff then send the value through the session's room once per second.
 - **Database and migrations** _(draft, rewrite in my own words)_: three small tables (`rider`, `session`, `event`), described as SQLAlchemy models in `backend/app/models.py`. Every event during a ride (cadence, exertion answer, heart rate, connection quality, alert, stop) is one row with a timestamp and a small JSON value, so new kinds of event don't need new columns. The tables are created by Alembic migrations (`backend/migrations/versions/`): numbered files that can be applied and undone, so every copy of the database has the same structure. A test checks that the migrations still match the models.
 - **Safety layer** _(draft, rewrite in my own words)_: the backend asks the rider's screen a question through the WebSocket and remembers it, so a rider who reloads still sees it. The 3-minute check-in is an asyncio background task per ride, cancelled when the ride ends. Alerts are not stored: a pure function (`backend/app/alerts.py`) works them out from the saved answers each time, so they can't disagree with the data, and only staff pressing "Noted" is saved. The staff panel asks the backend for news every 2 seconds ("polling"), which is simple and survives a page reload.
+- **Session report and research export**: after the ride, `backend/app/report.py` works out the report from the saved events with pure functions (duration, average pedaling counting only the moments the rider pedaled, exertion answers, mood change, the share of good, weak and poor connection reports, leaving out simulated ones). The report page draws the cadence and exertion chart as plain SVG, with no chart library, and prints cleanly on one page (`print:` styles hide the buttons). The same events download as CSV or JSON, one row per event with minutes from the start, documented in [docs/data-dictionary.md](docs/data-dictionary.md). The export holds the pseudonym only, never the first name. A seed script (`python -m app.seed`) adds two made-up riders and one finished ride, so the report has something to show on a fresh install; Docker runs it on every start, and it does nothing if the data is already there.
 - **Accessibility testing in CI** _(draft, rewrite in my own words)_: Playwright opens each page in a real browser and axe-core checks it against the WCAG 2.2 AA rules that a program can test. The rider's screen also has to pass our stricter rules (7:1 contrast, 72 px buttons, 24 px text, no scrolling). A violation makes CI fail. Automatic checks find only part of the problems, so testing with real users would still be needed.
 
 ## 5. How to run it
@@ -53,6 +86,7 @@ _TODO:_
 ```
 backend/    Python + FastAPI API (port 8000)
 frontend/   Next.js + TypeScript + Tailwind web app (port 3000)
+docs/       Data dictionary, real-device test checklist, screenshots
 docker-compose.yml   Runs database, backend and frontend together
 .github/workflows/   CI checks that run on GitHub
 ```
@@ -84,6 +118,7 @@ python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
 alembic upgrade head             # create or update the database tables
+python -m app.seed               # add the demo riders and the demo ride (once)
 uvicorn app.main:app --reload
 ```
 
@@ -120,9 +155,9 @@ npm run e2e
 
 ### Try the cadence (no sensor needed)
 
-1. Start a call as above, from **Create session** on http://localhost:3000/staff. The staff tab now shows the session and a **Pedaling speed** panel.
+1. Start a call as above, from **Create session** on http://localhost:3000/staff. The staff tab now shows the session and a **Pedaling (cadence)** panel.
 2. Keep **Simulator** chosen and move the slider (or press the Up and Down arrow keys) to, say, 60 rpm. The number moves there smoothly, with a little wobble like real pedaling.
-3. The companion tab shows "Rider's pedaling: 60 rpm". The rider tab shows a soft green glow around the video while the speed is above 10 rpm, and no number.
+3. The companion tab shows "Rider's pedaling: 60 rpm". The rider tab shows a soft peach glow around the video while the speed is above 10 rpm, and no number.
 4. With a real sensor: choose **Bluetooth sensor**, turn the pedals to wake the sensor, press **Connect cadence sensor** and pick it from the browser's list. This needs Chrome or Edge, on `localhost` or HTTPS.
 
 ### Try the safety layer (no sensor needed)
@@ -190,14 +225,17 @@ If the phone can't connect: check both devices are on the same Wi-Fi (guest netw
 
 ## 6. Limitations and next steps
 
+**What has been tested, and what not yet.** Everything above is covered by automated tests: 70 backend tests (pytest) and 60 browser tests (Playwright, with axe-core accessibility checks), run on every push by GitHub Actions. The browser tests run both sides of the call in one Chrome with a fake camera. **Not tested yet:** a call between real devices on a real network (the checklist is ready in [docs/real-device-test.md](docs/real-device-test.md)), and real Bluetooth cadence and heart-rate sensors (the byte parsing is tested with hand-made sensor messages, but no physical sensor has been connected yet).
+
 - **TURN server.** The app uses a free public STUN server, which helps browsers find a direct route to each other. That works on most home Wi-Fi, but many hospital, care-home and mobile networks block direct routes. Real-world use would need a TURN server (e.g. coturn), which relays the video when no direct route exists.
 - **Rooms are kept in memory.** The rides and their events are saved in the database, but the open rooms (who is connected, the open question, the check-in timer) live in the backend's memory. Restarting the backend during a ride ends it (the rider's screen then calmly says the ride is not open).
 - **The staff page doesn't reconnect by itself.** The rider's and companion's pages do; the staff page asks staff to reload if its link drops.
 - **The connection limits are rules of thumb.** 3%/300 ms (weak) and 10%/800 ms (poor) still need tuning with real devices and networks.
-- **No login.** Anyone who knows a session code can open its pages and use the staff actions. Real use would need staff accounts and access control.
+- **No login.** Anyone who knows a session code can open its pages, use the staff actions, or open a report. Real use would need staff accounts and access control.
+- **Riders aren't chosen yet.** Staff can't pick a rider when they create a session, so new rides have no pseudonym (the demo ride has one). A rider list with photos, so the rider sees the companion's face instead of an initial, is the next step.
 - **Soft limits and red flags are not clinically validated.** They follow common exercise-safety guidance and would need review by a clinical team.
 
-_TODO:_ clinical validation with real users, ethics approval, VR headset testing.
+**Next steps:** testing with real devices and sensors; co-design and usability testing with older adults and care staff; ethics approval and a small feasibility study; live captions for riders with hearing loss; a comfort vignette for shaky outdoor video; testing on VR headsets.
 
 ## 7. Disclaimer
 

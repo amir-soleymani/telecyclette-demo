@@ -105,14 +105,14 @@ export default function HeartRatePanel({ code, age }: { code: string; age: strin
 
   return (
     <div className="flex flex-col gap-3 text-lg">
-      <h3 className="text-xl font-bold">Heart rate (optional, supporting information)</h3>
+      <h3 className="text-xl font-extrabold">Heart rate (optional, supporting information)</h3>
       {/* Always visible, as PLAN.md asks. */}
-      <p className="rounded-lg border-2 border-gray-900 p-3 font-semibold">
+      <p className="rounded-2xl bg-brand-soft px-4 py-3 text-base font-semibold">
         Unreliable if on beta-blockers or similar medications. The rider&rsquo;s own answers come
         first.
       </p>
 
-      <fieldset className="flex flex-col gap-2">
+      <fieldset className="flex flex-wrap gap-x-6 gap-y-2">
         <legend className="mb-2 font-semibold">Heart-rate sensor</legend>
         <SourceChoice value="none" chosen={source} onChoose={chooseSource}>
           No heart-rate sensor
@@ -135,7 +135,7 @@ export default function HeartRatePanel({ code, age }: { code: string; age: strin
             step={5}
             value={target}
             onChange={(event) => setTarget(Number(event.target.value))}
-            className="w-full max-w-md accent-blue-800"
+            className="w-full max-w-md accent-brand"
           />
         </label>
       )}
@@ -185,7 +185,7 @@ function SourceChoice({ value, chosen, onChoose, children }: SourceChoiceProps) 
         value={value}
         checked={chosen === value}
         onChange={() => onChoose(value)}
-        className="size-5 accent-blue-800"
+        className="size-5 accent-brand"
       />
       {children}
     </label>
@@ -221,7 +221,7 @@ function BluetoothControls({
   }
 
   const buttonClass =
-    "self-start rounded-xl bg-blue-800 px-8 py-4 text-xl font-semibold text-white hover:bg-blue-900 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-blue-800";
+    "self-start rounded-2xl bg-brand px-8 py-4 text-xl font-bold text-white hover:bg-brand-dark focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-brand";
 
   return (
     <div className="flex flex-col gap-4">

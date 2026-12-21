@@ -1,5 +1,6 @@
 "use client";
 
+import { card } from "@/lib/ui";
 import { useEffect, useRef, useState } from "react";
 import { bluetoothIsAvailable, connectCadenceSensor, type SensorConnection } from "@/lib/bluetooth";
 import {
@@ -127,23 +128,23 @@ export default function CadencePanel({ code }: { code: string }) {
   }
 
   return (
-    <section aria-labelledby="cadence-heading" className="flex flex-col gap-6">
-      <h2 id="cadence-heading" className="text-2xl font-bold">
-        Pedaling speed (cadence)
+    <section aria-labelledby="cadence-heading" className={`flex flex-col gap-4 ${card}`}>
+      <h2 id="cadence-heading" className="text-xl font-extrabold">
+        Pedaling (cadence)
       </h2>
 
-      <p role="status" className="text-lg">
+      <p role="status" className="text-base text-muted">
         {ROOM_TEXT[roomStatus]}
       </p>
 
       <p className="text-lg">
-        Now: <strong className="text-7xl font-bold tabular-nums">{rpm}</strong> rpm
+        Now: <strong className="text-6xl font-extrabold tabular-nums">{rpm}</strong> rpm
       </p>
 
-      <fieldset className="flex flex-col gap-2 text-lg">
-        <legend className="mb-2 font-semibold">Where the speed comes from</legend>
+      <fieldset className="flex flex-col gap-1 text-base">
+        <legend className="mb-1 font-semibold">Where the speed comes from</legend>
         <SourceChoice value="simulator" chosen={source} onChoose={chooseSource}>
-          Simulator (for testing without a sensor)
+          Simulator (no sensor needed)
         </SourceChoice>
         <SourceChoice value="bluetooth" chosen={source} onChoose={chooseSource}>
           Bluetooth sensor
@@ -151,7 +152,7 @@ export default function CadencePanel({ code }: { code: string }) {
       </fieldset>
 
       {source === "simulator" ? (
-        <div className="flex flex-col gap-2 text-lg">
+        <div className="flex flex-col gap-2 text-base">
           <label className="flex flex-col gap-2">
             Simulated speed: {target} rpm
             <input
@@ -161,10 +162,10 @@ export default function CadencePanel({ code }: { code: string }) {
               step={RPM_STEP}
               value={target}
               onChange={(event) => setTarget(Number(event.target.value))}
-              className="w-full max-w-md accent-blue-800"
+              className="w-full max-w-md accent-brand"
             />
           </label>
-          <p>Tip: the Up and Down arrow keys also change it.</p>
+          <p className="text-base text-muted">Tip: the Up and Down arrow keys also change it.</p>
         </div>
       ) : (
         <BluetoothControls
@@ -194,7 +195,7 @@ function SourceChoice({ value, chosen, onChoose, children }: SourceChoiceProps) 
         value={value}
         checked={chosen === value}
         onChange={() => onChoose(value)}
-        className="size-5 accent-blue-800"
+        className="size-5 accent-brand"
       />
       {children}
     </label>
@@ -233,7 +234,7 @@ function BluetoothControls({
   }
 
   const buttonClass =
-    "self-start rounded-xl bg-blue-800 px-8 py-4 text-xl font-semibold text-white hover:bg-blue-900 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-blue-800";
+    "self-start rounded-2xl bg-brand px-8 py-4 text-xl font-bold text-white hover:bg-brand-dark focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-brand";
 
   return (
     <div className="flex flex-col gap-4 text-lg">
