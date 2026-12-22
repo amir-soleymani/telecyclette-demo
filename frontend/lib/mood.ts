@@ -1,4 +1,4 @@
-// The 5-face mood scale, asked before and after the ride (PLAN.md 4.3). The
+// The 5-face mood scale, asked before and after the ride. The
 // difference between the two answers is the "did it help?" signal for the report.
 
 export type MoodLevel = 1 | 2 | 3 | 4 | 5;

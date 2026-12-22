@@ -12,7 +12,7 @@ export type ExertionAnswer = {
 // A soft-limit alert: a suggestion for staff, never an automatic decision.
 export type Alert = {
   key: string; // which alert, so staff can mark it "Noted"
-  kind: "rest" | "time-up";
+  kind: "check" | "rest" | "time-up";
   message: string;
 };
 

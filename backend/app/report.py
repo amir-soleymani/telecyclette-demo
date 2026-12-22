@@ -1,4 +1,4 @@
-"""The session report and the research export (PLAN.md 4.6).
+"""The session report and the research export.
 
 After a ride, staff and family get a one-page report: how long it lasted, the
 pedaling over time, the exertion answers, the mood before and after, how good
@@ -126,6 +126,11 @@ def build_report(ride: RideSession) -> dict:
         "exertion": exertion,
         "heart_rate": heart_rate,
         "heart_rate_average": round(mean(s["bpm"] for s in heart_rate)) if heart_rate else None,
+        # True if any sample came from a simulator, so the report can say so.
+        "simulated": {
+            "cadence": any(e.value.get("simulated") for e in events if e.type == "cadence"),
+            "heart_rate": any(e.value.get("simulated") for e in events if e.type == "hr"),
+        },
         "alerts": alerts,
         "connection": connection_summary(events),
     }

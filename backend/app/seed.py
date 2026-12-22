@@ -3,7 +3,8 @@
 Run it with:  python -m app.seed   (from the backend folder)
 
 It adds 2 made-up riders and 1 finished 20-minute ride with realistic events.
-All of it is invented: no real person or patient is behind these numbers.
+All of it is invented: no real person or patient is behind these numbers. The
+pedaling and heart rate are marked "simulated", like the simulators' own data.
 Running it twice does nothing the second time (it checks first), so Docker
 can run it on every start.
 
@@ -46,12 +47,13 @@ def demo_events(start: datetime, rng: random.Random) -> list[Event]:
         else:
             target = 45
         rpm = 0 if target == 0 else max(0, round(target + rng.gauss(0, 3)))
-        add(minute, "cadence", {"rpm": rpm})
+        add(minute, "cadence", {"rpm": rpm, "simulated": True})
 
     # Heart rate every 30 seconds (supporting information only).
     for step in range(RIDE_MINUTES * 2):
         minute = step / 2
-        add(minute, "hr", {"bpm": round(78 + min(minute, 8) * 1.5 + rng.gauss(0, 2))})
+        bpm = round(78 + min(minute, 8) * 1.5 + rng.gauss(0, 2))
+        add(minute, "hr", {"bpm": bpm, "simulated": True})
 
     # Exertion check-ins every 3 minutes. None: no answer within 30 seconds.
     for minute, level in [(3, 2), (6, 3), (9, 4), (12, 3), (15, None), (18, 3)]:

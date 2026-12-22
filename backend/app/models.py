@@ -4,7 +4,7 @@ A table is like one tab of a spreadsheet: each row is one record, each column
 one piece of information. A "model" is a Python class that describes one
 table, so we can work with rows as normal Python objects instead of SQL text.
 
-We keep the data small on purpose (privacy by design, see PLAN.md section 4.6):
+We keep the data small on purpose (privacy by design):
   - rider:   who rides. A pseudonym such as "R-0042" plus a first name only.
   - session: one ride, with the safety settings and the mood answers.
   - event:   everything that happens during a ride, with a timestamp
@@ -61,7 +61,7 @@ class RideSession(Base):
     room_code: Mapped[str] = mapped_column(String(6), index=True)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Soft limits that staff set before the ride (PLAN.md 4.3).
+    # Soft limits that staff set before the ride.
     max_duration_min: Mapped[int | None] = mapped_column(Integer)
     exertion_ceiling: Mapped[int | None] = mapped_column(Integer)
     stop_reason: Mapped[str | None] = mapped_column(String(60))

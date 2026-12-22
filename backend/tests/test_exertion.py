@@ -67,6 +67,19 @@ def test_the_question_comes_by_itself_and_goes_away_without_an_answer(
     with test_database() as db:
         values = [event.value for event in db.query(Event).all()]
     assert values[0] == {"level": None}
+    # Staff are asked to look at the rider.
+    alerts = client.get(f"/rooms/{code}").json()["ride"]["alerts"]
+    assert "check" in [alert["kind"] for alert in alerts]
+
+
+def test_an_unanswered_mood_question_does_not_block_the_safety_check_in(client, short_timers):
+    code = client.post("/rooms").json()["code"]
+    client.post(f"/rooms/{code}/start", json=SETTINGS)
+
+    with client.websocket_connect(f"/rooms/{code}/ws?role=rider") as rider:
+        rider.receive_json()  # welcome
+        assert rider.receive_json() == {"type": "ask-mood", "moment": "before"}
+        assert rider.receive_json() == {"type": "ask-exertion"}
 
 
 def test_no_check_in_while_another_question_is_open(client):

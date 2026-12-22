@@ -13,7 +13,7 @@ import { MOOD_LABELS, type MoodLevel } from "@/lib/mood";
 import { formatTime, postToRoom, type Ride } from "@/lib/ride";
 
 // The staff panel for one ride, in three steps. Before the ride: staff check
-// the call and choose the soft limits (PLAN.md 4.3), then press "Start the ride". The ride is saved in the database and a timer starts.
+// the call and choose the soft limits, then press "Start the ride". The ride is saved in the database and a timer starts.
 // The limits only lead to suggestions on this panel (AlertPanel); they never
 // stop the ride by themselves.
 

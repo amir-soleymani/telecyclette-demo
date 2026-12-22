@@ -44,6 +44,7 @@ def test_the_report_sums_up_the_demo_ride(client, demo_ride_id):
     # The rest at minute 11 (rpm 0) doesn't pull the average down.
     assert 38 <= report["cadence_average"] <= 46
     assert len(report["cadence"]) == 120
+    assert report["simulated"] == {"cadence": True, "heart_rate": True}
     assert [answer["label"] for answer in report["exertion"]] == [
         "Easy",
         "Moderate",
@@ -116,4 +117,5 @@ def test_the_json_export_matches_the_csv(client, demo_ride_id):
     assert len(rows) == 407
     assert rows[0]["minutes_from_start"] == 0.0
     assert rows[0]["type"] == "cadence"
-    assert set(rows[0]["value"]) == {"rpm"}
+    # The demo ride is invented, and its data says so.
+    assert rows[0]["value"]["simulated"] is True

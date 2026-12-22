@@ -190,5 +190,7 @@ test("saves the cadence every 10 seconds during the ride", async ({ page, reques
     { timeout: 15_000 },
   );
   expect(response.status()).toBe(201);
-  expect(response.request().postDataJSON().rpm).toBeGreaterThan(0);
+  const sample = response.request().postDataJSON();
+  expect(sample.rpm).toBeGreaterThan(0);
+  expect(sample.simulated).toBe(true); // it came from the slider, and says so
 });

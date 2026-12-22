@@ -19,7 +19,7 @@ export async function expectAccessible(page: Page) {
   expect(result.violations).toEqual([]);
 }
 
-// The rider's screen has stricter rules (PLAN.md 4.4).
+// The rider's screen has stricter rules.
 export async function expectAccessibleForRider(page: Page) {
   await expectAccessible(page);
 

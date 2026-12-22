@@ -38,10 +38,25 @@ def test_two_very_hard_in_a_row_suggests_a_rest_even_without_a_ceiling():
     assert alerts_for([5, 5], ceiling=5) == ["rest"]
 
 
-def test_a_missed_check_in_is_not_a_signal():
+def test_a_missed_check_in_asks_staff_to_look_at_the_rider():
+    assert alerts_for([None]) == ["check"]
+    assert alerts_for([3, None]) == ["check"]
+    # The rider answers again: nothing left to check.
+    assert alerts_for([None, 3]) == []
+
+
+def test_silence_does_not_hide_an_earlier_high_answer():
+    assert alerts_for([5, None], ceiling=4) == ["check", "rest"]
     # "Very hard", no answer, "very hard" still counts as two in a row.
     assert alerts_for([5, None, 5], ceiling=5) == ["rest"]
-    assert alerts_for([None, None], ceiling=3) == []
+
+
+def test_missing_again_gives_a_new_alert_that_counts():
+    once = current_alerts([CheckIn(1, None)], 4, START, 20, START)
+    twice = current_alerts([CheckIn(1, None), CheckIn(2, None)], 4, START, 20, START)
+    assert once[0]["key"] != twice[0]["key"]
+    assert "the last check-in." in once[0]["message"]
+    assert "the last 2 check-ins." in twice[0]["message"]
 
 
 def test_time_up_when_the_longest_time_is_reached():

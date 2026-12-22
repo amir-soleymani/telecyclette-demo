@@ -52,6 +52,13 @@ test("an unanswered question goes away by itself and counts as 'no answer'", asy
   });
   await expect(staff.getByRole("list", { name: "All check-ins" })).toContainText("no answer");
   await expect(staff.getByText("Latest: no answer yet")).toBeVisible();
+
+  // Silence may mean something is wrong, so staff are asked to look. The rider sees nothing.
+  const alert = staff.getByRole("alert", { name: "Suggestions for staff" });
+  await expect(alert).toContainText("Please check on the rider.");
+  await expectAccessible(staff);
+  await staff.getByRole("button", { name: "Noted" }).click();
+  await expect(alert).toBeEmpty();
 });
 
 test("an answer above the limit suggests a rest to staff, until they press 'Noted'", async ({

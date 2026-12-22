@@ -50,7 +50,7 @@ const CAN_TRY_AGAIN: CallStatus[] = ["camera-error", "disconnected"];
 const focusRing =
   "focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink";
 
-// The older person's screen (design rules in PLAN.md 4.4). It joins by itself
+// The older person's screen (design rules: README, section 3). It joins by itself
 // and has the same layout all the time: who they ride with at the top, the
 // video or one message in the middle, buttons at the bottom.
 export default function RiderScreen({ code }: { code: string }) {
@@ -96,7 +96,7 @@ export default function RiderScreen({ code }: { code: string }) {
     setQuestion(null);
     setThanking(true);
     // If saving fails, the rider is not told: errors are for staff, never for
-    // the rider's screen (PLAN.md 4.1).
+    // the rider's screen.
     fetch(`${apiUrl()}/rooms/${code}/${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

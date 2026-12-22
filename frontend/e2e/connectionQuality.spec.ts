@@ -64,6 +64,12 @@ test("the companion sees the connection quality, the rider doesn't", async ({
   // Both browsers run on the same computer here, so the connection is good.
   await expect(companion.getByTestId("connection-quality")).toHaveText("Good connection");
   await expect(page.getByText(/connection/i)).toHaveCount(0);
+
+  // The companion is riding a bike: no technical numbers, unless we ask for them.
+  await expect(companion.getByText(/kbps/)).toHaveCount(0);
+  await companion.goto(`/companion/${code}?stats`);
+  await companion.getByRole("button", { name: "Join the ride" }).click();
+  await expect(companion.getByText(/kbps/).first()).toBeVisible();
 });
 
 test("staff see how the call is going on both phones", async ({ page, context, request }) => {

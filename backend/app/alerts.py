@@ -1,4 +1,4 @@
-"""Soft-limit alerts for the staff panel (PLAN.md 4.3).
+"""Soft-limit alerts for the staff panel.
 
 The alerts *suggest*, they never decide: they don't stop the ride or change
 anything on the rider's screen. Staff read them, judge the rider in front of
@@ -40,7 +40,26 @@ def current_alerts(
     """The alerts that apply right now, each with a "key" that staff use to say "Noted"."""
     alerts = []
 
-    # 1. Exertion. Only real answers count; a missed check-in is not a signal.
+    # 1. Silence. Someone who suddenly stops answering may be unwell, confused or
+    # just enjoying the view. We can't tell which, so we ask staff to look. It
+    # goes away by itself when the rider answers a later check-in.
+    if check_ins and check_ins[-1].level is None:
+        missed = 0
+        for check_in in reversed(check_ins):
+            if check_in.level is not None:
+                break
+            missed += 1
+        times = "the last check-in" if missed == 1 else f"the last {missed} check-ins"
+        alerts.append(
+            {
+                # One key per missed check-in: missing the next one gives a new alert.
+                "key": f"check-{check_ins[-1].event_id}",
+                "kind": "check",
+                "message": f"The rider didn't answer {times}. Please look at how they are doing.",
+            }
+        )
+
+    # 2. Exertion. Only real answers count here: silence doesn't say how hard it feels.
     answers = [check_in for check_in in check_ins if check_in.level is not None]
     if answers:
         latest = answers[-1]
@@ -65,7 +84,7 @@ def current_alerts(
                 }
             )
 
-    # 2. Time. The ride has lasted as long as staff planned.
+    # 3. Time. The ride has lasted as long as staff planned.
     if (now - started_at).total_seconds() >= max_duration_min * 60:
         alerts.append(
             {

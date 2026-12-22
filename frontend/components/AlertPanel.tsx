@@ -1,6 +1,12 @@
 "use client";
 
-import { postToRoom, type Ride } from "@/lib/ride";
+import { postToRoom, type Alert, type Ride } from "@/lib/ride";
+
+const TITLES: Record<Alert["kind"], string> = {
+  check: "Please check on the rider",
+  rest: "Suggestion: rest",
+  "time-up": "Suggestion: finish",
+};
 
 // Soft-limit alerts at the top of the staff panel. They suggest, they don't
 // decide: nothing changes for the rider. Staff press "Noted" once they've
@@ -31,8 +37,7 @@ export default function AlertPanel({
           className="flex flex-col gap-3 rounded-3xl border-2 border-amber-600 bg-amber-50 p-5 text-lg text-ink"
         >
           <p>
-            <strong>{alert.kind === "rest" ? "Suggestion: rest" : "Suggestion: finish"}.</strong>{" "}
-            {alert.message}
+            <strong>{TITLES[alert.kind]}.</strong> {alert.message}
           </p>
           <button
             type="button"

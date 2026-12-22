@@ -1,4 +1,4 @@
-// Why a ride ends: the normal end, or one of the red flags (PLAN.md 4.3).
+// Why a ride ends: the normal end, or one of the red flags.
 // The same keys as the backend (StopReason in backend/app/main.py).
 
 export type StopReason =

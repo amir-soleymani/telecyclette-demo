@@ -66,6 +66,9 @@ function Call({ code }: Props) {
     cadence,
   } = useVideoCall("companion", code);
   const connected = status === "connected";
+  // This component only appears after "Join" was pressed, so we are surely in
+  // the browser and can read the page's address.
+  const showStats = new URLSearchParams(window.location.search).has("stats");
 
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-black text-white">
@@ -118,9 +121,10 @@ function Call({ code }: Props) {
           </p>
         )}
 
-        {/* Technical details for testing, never shown to the rider. They are outside
-            role="status" so screen readers don't announce them every 2 seconds. */}
-        {stats && <StatsReadout stats={stats} />}
+        {/* Technical details, only for testing: add ?stats to the page's address.
+            Someone riding a bike should have as little as possible to read. They are
+            outside role="status" so screen readers don't announce them every 2 seconds. */}
+        {showStats && stats && <StatsReadout stats={stats} />}
       </div>
     </main>
   );

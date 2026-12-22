@@ -29,6 +29,7 @@ the laptop and the phone are on a small network of their own.
 3. Start the backend and `npm run dev:https` as in the README, with that address.
 4. Laptop: open `https://localhost:3000/staff`, create a session (companion "Marco").
 5. Laptop: open the rider link. iPhone: open the companion link, press **Join the ride**.
+   To see the technical numbers, add `?stats` to the end of the companion address first.
 6. Put the headphones on the phone, and take it to the other room.
 
 ## The checks

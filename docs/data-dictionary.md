@@ -23,11 +23,11 @@ and the rider's first name is **not** in the export: only the pseudonym.
 
 | `type` | How often | `value` fields |
 |---|---|---|
-| `cadence` | every 10 s during the ride | `rpm` (integer, 0 to 200): pedal turns per minute. 0 = not pedaling. |
-| `hr` | every 10 s while a heart-rate sensor is on | `bpm` (integer, 30 to 230). **Supporting information only**: unreliable for riders on beta-blockers. |
+| `cadence` | every 10 s during the ride | `rpm` (integer, 0 to 200): pedal turns per minute. 0 = not pedaling. `simulated`: `true` if it came from the simulator slider, not a sensor (**exclude these rows from analysis**). |
+| `hr` | every 10 s while a heart-rate sensor is on | `bpm` (integer, 30 to 230). **Supporting information only**: unreliable for riders on beta-blockers. `simulated`: as for `cadence`. |
 | `exertion` | every 3 min (check-in), or when staff ask | `level`: 1 Very easy, 2 Easy, 3 Moderate, 4 Hard, 5 Very hard; `null` = no answer within 30 s (never a penalty). |
 | `connection` | every 10 s per phone | `role` (`companion` or `rider`), `quality` (`good`, `weak`, `poor`), `video` (`full`, `low`, `off`), `round_trip_ms`, `loss_percent`, `rejoins` (times the phone lost the link and came back), `simulated` (`true` while staff were simulating a bad connection: **exclude these rows from analysis**). |
-| `alert` | when staff press "Noted" on a soft-limit alert | `key`, `kind` (`rest` or `time-up`), `message`, `noted` (`true`). |
+| `alert` | when staff press "Noted" on a soft-limit alert | `key`, `kind` (`check`: the rider missed a check-in, `rest` or `time-up`), `message`, `noted` (`true`). |
 | `stop` | once, at the end | `reason` (`finished`, `chest-pain`, `dizziness`, `breathlessness`, `pallor-sweating`, `confusion`, `rider-asked`), `early` (`true` for a red-flag stop). |
 
 ## Ride-level fields (in the report, not in the event rows)

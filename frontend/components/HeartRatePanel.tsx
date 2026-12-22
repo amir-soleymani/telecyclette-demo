@@ -51,14 +51,15 @@ export default function HeartRatePanel({ code, age }: { code: string; age: strin
     return () => clearInterval(timer);
   }, [source]);
 
-  // Save the latest value every 10 seconds. A ref lets the timer read it.
-  const latestBpm = useRef(bpm);
+  // Save the latest value every 10 seconds, and say whether it is simulated.
+  // A ref lets the timer read it.
+  const latest = useRef({ bpm, simulated: false });
   useEffect(() => {
-    latestBpm.current = bpm;
-  }, [bpm]);
+    latest.current = { bpm, simulated: source === "simulator" };
+  }, [bpm, source]);
   useEffect(() => {
     const timer = setInterval(() => {
-      if (latestBpm.current !== null) postToRoom(code, "hr", { bpm: latestBpm.current });
+      if (latest.current.bpm !== null) postToRoom(code, "hr", latest.current);
     }, SAVE_EVERY_MS);
     return () => clearInterval(timer);
   }, [code]);
@@ -106,7 +107,7 @@ export default function HeartRatePanel({ code, age }: { code: string; age: strin
   return (
     <div className="flex flex-col gap-3 text-lg">
       <h3 className="text-xl font-extrabold">Heart rate (optional, supporting information)</h3>
-      {/* Always visible, as PLAN.md asks. */}
+      {/* Always visible, on purpose. */}
       <p className="rounded-2xl bg-brand-soft px-4 py-3 text-base font-semibold">
         Unreliable if on beta-blockers or similar medications. The rider&rsquo;s own answers come
         first.

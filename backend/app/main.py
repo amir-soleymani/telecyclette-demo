@@ -167,7 +167,7 @@ def get_room(code: str, db: Database) -> dict:
 
 
 class RideSettings(BaseModel):
-    """The soft limits staff choose before the ride (PLAN.md 4.3).
+    """The soft limits staff choose before the ride.
 
     ge/le mean "greater or equal" and "less or equal": other values are refused.
     The exertion ceiling uses the rider's 5-picture scale, from 1 (very easy)
@@ -272,7 +272,7 @@ async def ask_exertion_now(code: str, db: Database) -> dict:
 
 
 # Why a ride ends. "finished" is the normal end. The others are the red flags
-# (PLAN.md 4.3), based on common exercise-safety guidance: any of them stops
+# based on common exercise-safety guidance: any of them stops
 # the ride at once.
 StopReason = Literal[
     "finished",
@@ -330,6 +330,9 @@ class HeartRate(BaseModel):
     """One heart-rate sample in beats per minute. Values outside 30–230 are sensor errors."""
 
     bpm: int = Field(ge=30, le=230)
+    # True for the simulator's slider. Required, so nothing is saved without
+    # saying whether it is a real measurement.
+    simulated: bool
 
 
 @app.post("/rooms/{code}/hr", status_code=201)
@@ -343,7 +346,7 @@ async def save_heart_rate(code: str, sample: HeartRate, db: Database) -> dict:
     ride = find_ride(room, db)
     if ride.ended_at is not None:
         raise HTTPException(status_code=409, detail="The ride has ended")
-    db.add(Event(session_id=ride.id, type="hr", value={"bpm": sample.bpm}))
+    db.add(Event(session_id=ride.id, type="hr", value=sample.model_dump()))
     db.commit()
     return {"saved": True}
 
@@ -352,6 +355,7 @@ class Cadence(BaseModel):
     """One cadence sample in rpm. 0 means the rider stopped. Above 200 is a sensor error."""
 
     rpm: int = Field(ge=0, le=200)
+    simulated: bool  # True for the simulator's slider (see HeartRate)
 
 
 @app.post("/rooms/{code}/cadence", status_code=201)
@@ -361,7 +365,7 @@ async def save_cadence(code: str, sample: Cadence, db: Database) -> dict:
     ride = find_ride(room, db)
     if ride.ended_at is not None:
         raise HTTPException(status_code=409, detail="The ride has ended")
-    db.add(Event(session_id=ride.id, type="cadence", value={"rpm": sample.rpm}))
+    db.add(Event(session_id=ride.id, type="cadence", value=sample.model_dump()))
     db.commit()
     return {"saved": True}
 

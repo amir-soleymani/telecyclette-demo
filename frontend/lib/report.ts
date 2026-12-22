@@ -26,6 +26,7 @@ export type SessionReport = {
   exertion: { minute: number; level: number | null; label: string }[];
   heart_rate: { minute: number; bpm: number }[];
   heart_rate_average: number | null;
+  simulated: { cadence: boolean; heart_rate: boolean }; // true: from a simulator, not a sensor
   alerts: { minute: number; message: string }[];
   connection: {
     reports: number;

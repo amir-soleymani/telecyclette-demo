@@ -20,7 +20,7 @@ export const SCENES = {
     "Staff choose the longest ride time, and when to suggest a rest. Then they press Start the ride.",
   mood: "The first thing the rider sees is a simple question. How are you feeling today? Five big faces. One tap.",
   pedal:
-    "Now the rider pedals. Here we use the simulator, but a Bluetooth sensor works the same way. On the rider's screen, a soft glow appears around the video. No numbers, no scores. It should never feel like a test.",
+    "Now the rider pedals. Here we use a simulator. The app can also read a standard Bluetooth sensor, though I have not tried a physical one yet. On the rider's screen, a soft glow appears around the video. No numbers, no scores. It should never feel like a test.",
   companionSees: "The companion sees the pedaling on their phone, so they can cheer the rider on.",
   exertion:
     "Every three minutes, the rider is asked how hard it feels. This is the main safety signal. Many older adults take beta-blockers, which keep the heart rate low, so heart rate alone can't be trusted.",
@@ -32,7 +32,7 @@ export const SCENES = {
   finish:
     "This ride ends normally. Staff press Finish the ride. The page moves to step three, After, and the rider is asked how they feel now.",
   report:
-    "Then there's the session report. This one is from a full twenty-minute ride: pedaling, mood before and after, and every exertion answer, on one page. Researchers can download the data as CSV or JSON, with pseudonyms only. No video or audio is ever stored.",
+    "Then there's the session report. This one is a made-up twenty-minute ride: pedaling, mood before and after, and every exertion answer, on one page. Researchers can download the data as CSV or JSON, with pseudonyms only. No video or audio is ever stored.",
   end: "RideAlong. Built with Next.js, FastAPI, PostgreSQL and WebRTC, with automated accessibility tests on every change. A learning prototype, not a medical device.",
 } as const;
 

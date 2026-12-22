@@ -1,7 +1,7 @@
 // Heart rate, in "bpm" (beats per minute). Pure functions only, like
 // lib/cadence.ts, so they are easy to test (e2e/heartRate.spec.ts).
 //
-// Important (PLAN.md 4.3): heart rate is supporting information only. Many
+// Important: heart rate is supporting information only. Many
 // older adults take beta-blockers, which keep the heart rate artificially low,
 // so a "normal looking" number can hide hard work. Perceived exertion (the
 // rider's own answer) stays the main signal, and heart rate never raises an alert.

@@ -1,6 +1,6 @@
 // The rider's exertion scale: 5 levels, from "very easy" to "very hard".
-// It follows the idea of the Borg and OMNI perceived-exertion scales (PLAN.md
-// 4.3), simplified to 5 pictures that an older rider can answer with one tap.
+// It follows the idea of the Borg and OMNI perceived-exertion scales,
+// simplified to 5 pictures that an older rider can answer with one tap.
 // The rider's check-in (a later step) and the staff panel both use this list,
 // so the words are always the same.
 

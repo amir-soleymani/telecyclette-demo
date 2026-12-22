@@ -1,11 +1,12 @@
 """The exertion check-in: every 3 minutes the rider is asked "How hard does this feel?".
 
-Why (PLAN.md 4.3): many older adults take beta-blockers, which keep the heart
+Why: many older adults take beta-blockers, which keep the heart
 rate low, so heart rate can't tell us how hard they are working. How hard it
 *feels* to them (perceived exertion) is the safer main signal.
 
 The question stays on the rider's screen for 30 seconds. If nobody answers, it
-goes away quietly and we write down "no answer" (level None). Never a penalty.
+goes away quietly and we write down "no answer" (level None). The rider never
+gets a penalty, but staff get a suggestion to look at them (see alerts.py).
 
 This runs as an asyncio "task": a piece of work that waits in the background
 (asyncio.sleep) without blocking the rest of the backend.
@@ -30,14 +31,20 @@ async def exertion_checkins(room: Room) -> None:
     """Ask the question again and again, until the ride ends (the task is cancelled)."""
     while True:
         await asyncio.sleep(every_seconds)
+        # Safety goes first: a mood question that is still open makes way for
+        # the check-in. Otherwise a rider who never answers the mood question
+        # would never be asked how hard it feels, and nobody would notice.
+        # Staff can ask the mood question again afterwards.
+        if room.question is not None and room.question["type"] == "ask-mood":
+            room.question = None
         await ask_exertion(room)
 
 
 async def ask_exertion(room: Room) -> bool:
     """Show the exertion question now. Returns False if another question is showing.
 
-    One thing at a time on the rider's screen: if the mood question is still
-    open, this check-in is skipped, and the next one comes 3 minutes later.
+    One thing at a time on the rider's screen, so staff can't ask this while
+    the rider is still answering something else.
     """
     if room.question is not None:
         return False

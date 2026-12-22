@@ -9,7 +9,7 @@ import { formatDateTime, type SessionReport as Report } from "@/lib/report";
 import { STOP_LABELS } from "@/lib/stop";
 import { card } from "@/lib/ui";
 
-// The one-page report of a finished ride (PLAN.md 4.6), for staff and family.
+// The one-page report of a finished ride, for staff and family.
 // "Print" uses the browser's own print dialog, which can also save a PDF. The
 // print: classes hide the buttons and the cream background on paper.
 export default function SessionReport({ id }: { id: string }) {
@@ -127,6 +127,11 @@ export default function SessionReport({ id }: { id: string }) {
           Pedaling and exertion over time
         </h2>
         <RideChart report={report} />
+        {(report.simulated.cadence || report.simulated.heart_rate) && (
+          <p className="mt-3 rounded-2xl bg-brand-soft px-4 py-3 text-base font-semibold">
+            {simulatedText(report.simulated)} Not a real measurement.
+          </p>
+        )}
       </section>
 
       <div className="grid gap-6 md:grid-cols-2">
@@ -183,6 +188,12 @@ export default function SessionReport({ id }: { id: string }) {
       </p>
     </article>
   );
+}
+
+// Says which numbers came from a simulator instead of a sensor.
+function simulatedText({ cadence, heart_rate }: Report["simulated"]): string {
+  if (cadence && heart_rate) return "The pedaling and heart rate on this page are simulated.";
+  return `The ${cadence ? "pedaling" : "heart rate"} on this page is simulated.`;
 }
 
 function Fact({ label, value, note }: { label: string; value: string; note?: string }) {

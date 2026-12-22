@@ -21,6 +21,8 @@ test("the report of the demo ride shows the key facts and is accessible", async 
   await expect(page.getByRole("definition").filter({ hasText: /^20 min$/ })).toBeVisible();
   await expect(page.getByText("Felt better after the ride (+1).")).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "No answer" })).toBeVisible();
+  // The demo ride is invented, and the report says so.
+  await expect(page.getByText(/pedaling and heart rate on this page are simulated/)).toBeVisible();
   await expectAccessible(page);
 
   // The CSV link downloads the research export.

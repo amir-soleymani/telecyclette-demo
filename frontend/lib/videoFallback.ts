@@ -1,4 +1,4 @@
-// Audio-first fallback (PLAN.md 4.1, a key design decision).
+// Audio-first fallback (a key design decision).
 //
 // When the connection gets worse, we protect the voice: for an isolated older
 // person, hearing the companion matters more than seeing the picture. So the

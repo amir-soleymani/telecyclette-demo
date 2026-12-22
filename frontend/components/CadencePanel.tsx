@@ -77,13 +77,18 @@ export default function CadencePanel({ code }: { code: string }) {
   // accepts it while the ride is running (before "Start the ride" and after the
   // end it answers 409 "Conflict", and nothing is saved). A ref lets the timer
   // read the newest value.
-  const latestRpm = useRef(rpm);
+  // Each sample says whether it is simulated, so pretend pedaling can never pass
+  // for a real measurement. Without a connected sensor there is nothing to save:
+  // a 0 would wrongly say that the rider stopped.
+  const hasValue = source === "simulator" || sensorStatus === "connected";
+  const latest = useRef({ rpm, simulated: true, hasValue });
   useEffect(() => {
-    latestRpm.current = rpm;
-  }, [rpm]);
+    latest.current = { rpm, simulated: source === "simulator", hasValue };
+  }, [rpm, source, hasValue]);
   useEffect(() => {
     const timer = setInterval(() => {
-      postToRoom(code, "cadence", { rpm: latestRpm.current });
+      const { rpm, simulated, hasValue } = latest.current;
+      if (hasValue) postToRoom(code, "cadence", { rpm, simulated });
     }, SAVE_EVERY_MS);
     return () => clearInterval(timer);
   }, [code]);

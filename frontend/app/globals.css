@@ -12,7 +12,7 @@
    Contrast (checked by the axe tests): ink on canvas is about 14:1 and white
    on brand about 8.6:1, so both pass the AAA level (7:1) the rider screen needs. */
 @theme {
-  /* One plain sans-serif font everywhere (accessibility rule in PLAN.md 4.4).
+  /* One plain sans-serif font everywhere (accessibility rule).
      Nunito has round, open letters that are easy to read; layout.tsx loads it. */
   --font-sans: var(--font-nunito), system-ui, "Segoe UI", Roboto, Arial, sans-serif;
 
