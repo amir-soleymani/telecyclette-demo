@@ -1,7 +1,8 @@
 // Adds the narration to the silent screen recording and saves the finished
 // video as ../docs/demo.mp4. Each scene's voice starts when its scene starts
 // (timeline.json, written by demo.spec.ts). The seconds before the first scene,
-// while the page was still loading, are cut off. Needs ffmpeg.
+// while the page was still loading, are cut off. The file stays under 10 MB,
+// because GitHub doesn't show larger files on its page. Needs ffmpeg.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
@@ -35,8 +36,10 @@ execFileSync(
     "libx264",
     "-preset",
     "slow",
+    "-tune",
+    "animation",
     "-crf",
-    "26",
+    "35",
     "-pix_fmt",
     "yuv420p",
     "-r",
@@ -44,7 +47,7 @@ execFileSync(
     "-c:a",
     "aac",
     "-b:a",
-    "128k",
+    "72k",
     "-shortest",
     "-movflags",
     "+faststart",

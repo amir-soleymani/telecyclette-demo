@@ -1,5 +1,17 @@
 # RideAlong
 
+[![CI](https://github.com/amir-soleymani/telecyclette-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/amir-soleymani/telecyclette-demo/actions/workflows/ci.yml)
+
+A live cycling companion for older adults in care homes: the rider pedals indoors, a family member or volunteer rides outdoors, and they see and talk to each other.
+
+- **[Watch the 3-minute demo](docs/demo.mp4)**
+- **[View the screenshots](#2-screenshots)**
+- **[136 automated tests](#checks-the-same-ones-ci-runs)**, including accessibility checks, run on every push
+- **[Run it locally with Docker Compose](#option-a-everything-in-docker)**: one command, no sensors needed
+- **Technology:** Next.js, React and TypeScript · FastAPI and PostgreSQL · WebRTC video · Web Bluetooth · Playwright and pytest
+
+[![A frame of the demo video: the staff laptop, the rider's tablet and the companion's phone side by side, with a caption](docs/screenshots/demo-poster.jpg)](docs/demo.mp4)
+
 > **Disclaimer:** RideAlong is an independent learning prototype inspired by the [Telecyclette](https://www.telecyclette.eu/) research project. It is **not** affiliated with Telecyclette or any other project, it is **not** a medical device, and it uses **no real patient data**.
 
 ## 1. Summary
@@ -16,11 +28,7 @@ RideAlong lets an older person in a care home go for a bike ride with someone th
 
 **What it shows I can do:** real-time video (WebRTC) with graceful fallback to audio, Bluetooth sensor parsing, a clinical safety design (perceived exertion instead of heart rate, red-flag stop criteria, mood check), interfaces for people with cognitive impairment, poor sight and hearing loss, automated accessibility tests in CI, and research-ready data with privacy by design.
 
-**Demo video (about 3 minutes, with narration):** [watch docs/demo.mp4](docs/demo.mp4)
-
-[![A frame of the demo video: the staff laptop, the rider's tablet and the companion's phone side by side, with a caption](docs/screenshots/demo-poster.jpg)](docs/demo.mp4)
-
-The video is recorded automatically: a script plays a whole ride in the real app, from the home page to the report (staff, rider and companion side by side, with the part being explained lit up) while Kokoro, an open-source voice that runs on the laptop, reads the narration (the Mac voice if Kokoro is not set up). To change the words, edit `frontend/demo/script.ts` and run `npm run demo-video` in `frontend/` (needs macOS for the voice and `ffmpeg`).
+**About the demo video:** nobody filmed it by hand. A script plays a whole ride in the real app, from the home page to the report (staff, rider and companion side by side, with the part being explained lit up) while Kokoro, an open-source voice that runs on the laptop, reads the narration (the Mac voice if Kokoro is not set up). To change the words, edit `frontend/demo/script.ts` and run `npm run demo-video` in `frontend/` (needs macOS for the voice and `ffmpeg`).
 
 ## 2. Screenshots
 
@@ -73,7 +81,7 @@ The look ("warm companion": cream, deep teal, soft peach, rounded cards, the rou
   - _Read aloud button:_ helps people who find reading hard or don't have their glasses on.
   - _No animations:_ movement can distract, or cause dizziness. The one exception is the soft glow while pedaling, which fades in and out slowly over 2 seconds, and at once on devices set to "reduce motion".
   - _Gentle pedaling feedback, no numbers:_ a soft glow around the video while the rider pedals. No speed, score or target, so the ride never feels like a test or a race. The companion sees the number and can encourage them in person.
-- **Privacy by design**: no video or audio is ever recorded. The database holds a pseudonym and a first name, the safety settings, and timestamped events (cadence, heart rate and connection quality every 10 seconds, exertion answers, alerts, the stop). The rider's age, used only for the heart-rate estimate, stays in the staff browser tab and is never saved. The first names typed for a session are kept in memory only, not in the database. The medical reason for a stop is shown only to staff.
+- **Privacy by design**: no video or audio is ever recorded. A ride started in the app is saved without any name: the database gets only the session code, the safety settings, the mood answers and timestamped events (cadence, heart rate and connection quality every 10 seconds, exertion answers, alerts, the stop). The rider's age, used only for the heart-rate estimate, stays in the staff browser tab and is never saved. The rider's and companion's first names that staff type for a session stay in the backend's memory and are gone when it restarts. The database also has a rider table (pseudonym, first name, notes for staff) for a future rider list; today it holds only the two made-up demo riders, which is why the demo report shows "Rose". The medical reason for a stop is shown only to staff.
 
 ## 4. Technical design decisions
 

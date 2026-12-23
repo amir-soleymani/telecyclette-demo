@@ -169,6 +169,21 @@
       #opening video:last-child {
         flex: 3;
       }
+      /* The last screen shows who made it, instead of the opening words. */
+      #title .closing,
+      #title.end > p:not(.closing) {
+        display: none;
+      }
+      #title.end .closing {
+        display: block;
+      }
+      #title .author {
+        font-weight: 800;
+      }
+      #title .link {
+        color: #0b4f4c;
+        font-weight: 700;
+      }
       .logo {
         width: 140px;
         height: 140px;
@@ -207,6 +222,9 @@
       <h1>RideAlong</h1>
       <p>A live cycling companion for older adults in care homes</p>
       <p class="small">Learning prototype · not a medical device · no real patient data</p>
+      <p class="closing">An independent learning prototype inspired by Telecyclette</p>
+      <p class="closing author">Developed by Amir Soleymani</p>
+      <p class="closing link">github.com/amir-soleymani/telecyclette-demo</p>
     </div>
     <div id="opening">
       <video src="/demo-footage/rider.mp4" muted loop playsinline preload="auto"></video>

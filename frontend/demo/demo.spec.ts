@@ -332,6 +332,7 @@ test("record the demo video", async ({ browser, request }) => {
   });
 
   await scene("end", "", async () => {
+    await stage.evaluate(() => document.getElementById("title")!.classList.add("end"));
     await hide(stage, "report");
     await show(stage, "title");
   });
