@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   bluetoothIsAvailable,
   connectHeartRateSensor,
@@ -13,10 +14,13 @@ import {
   readHeartRate,
 } from "@/lib/heartRate";
 import { postToRoom } from "@/lib/ride";
+import { card } from "@/lib/ui";
 
 // The optional heart-rate sensor on the staff panel. Off by default: the
 // rider's own exertion answers are the main signal (beta-blockers keep heart
-// rate low), so heart rate is only shown as supporting information.
+// rate low), so heart rate is only shown as supporting information. The choice
+// of sensor sits in the page's "Settings" section (`settings`, see CadencePanel
+// for how that works); the number only appears once a sensor is chosen.
 
 type Source = "none" | "simulator" | "bluetooth";
 type SensorStatus = "not-connected" | "connecting" | "connected" | "lost" | "failed";
@@ -24,7 +28,15 @@ type SensorStatus = "not-connected" | "connecting" | "connected" | "lost" | "fai
 const SAVE_EVERY_MS = 10_000; // a sample in the database every 10 seconds is plenty
 const NO_SIGNAL_AFTER_MS = 5_000; // no new value for 5 s: don't show an old number
 
-export default function HeartRatePanel({ code, age }: { code: string; age: string }) {
+export default function HeartRatePanel({
+  code,
+  age,
+  settings,
+}: {
+  code: string;
+  age: string;
+  settings: HTMLElement | null; // null: the place isn't on the page yet
+}) {
   const [source, setSource] = useState<Source>("none");
   const [bpm, setBpm] = useState<number | null>(null);
   const [target, setTarget] = useState(70); // the simulator's slider
@@ -104,17 +116,10 @@ export default function HeartRatePanel({ code, age }: { code: string; age: strin
   const ageNumber = Number(age);
   const hasAge = age !== "" && ageNumber > 0;
 
-  return (
-    <div className="flex flex-col gap-3 text-lg">
-      <h3 className="text-xl font-extrabold">Heart rate (optional, supporting information)</h3>
-      {/* Always visible, on purpose. */}
-      <p className="rounded-2xl bg-brand-soft px-4 py-3 text-base font-semibold">
-        Unreliable if on beta-blockers or similar medications. The rider&rsquo;s own answers come
-        first.
-      </p>
-
-      <fieldset className="flex flex-wrap gap-x-6 gap-y-2">
-        <legend className="mb-2 font-semibold">Heart-rate sensor</legend>
+  const controls = (
+    <div className="flex flex-col gap-3 text-base">
+      <fieldset className="flex flex-col gap-1">
+        <legend className="mb-1 font-semibold">Heart-rate sensor (optional)</legend>
         <SourceChoice value="none" chosen={source} onChoose={chooseSource}>
           No heart-rate sensor
         </SourceChoice>
@@ -149,12 +154,32 @@ export default function HeartRatePanel({ code, age }: { code: string; age: strin
           onDisconnect={disconnectSensor}
         />
       )}
+    </div>
+  );
+
+  return (
+    <>
+      {settings && createPortal(controls, settings)}
 
       {source !== "none" && (
-        <>
+        <div className={`flex flex-col gap-3 text-lg ${card}`}>
+          <h3 className="text-xl font-extrabold">Heart rate (supporting information)</h3>
+          {/* Always next to the number, on purpose. */}
+          <p className="rounded-2xl bg-brand-soft px-4 py-3 text-base font-semibold">
+            Unreliable if on beta-blockers or similar medications. The rider&rsquo;s own answers
+            come first.
+          </p>
           <p>
             Now: <strong className="text-5xl font-bold tabular-nums">{bpm ?? "–"}</strong> bpm
           </p>
+          {source === "simulator" && (
+            <p className="text-base text-muted">From the simulator, not a sensor.</p>
+          )}
+          {source === "bluetooth" && sensorStatus !== "connected" && (
+            <p role="alert" className="font-bold text-danger">
+              No heart-rate sensor connected. Open Settings below to connect it.
+            </p>
+          )}
           {hasAge ? (
             <p>
               Estimated maximum (208 − 0.7 × age {ageNumber}):{" "}
@@ -164,9 +189,9 @@ export default function HeartRatePanel({ code, age }: { code: string; age: strin
           ) : (
             <p>No age was entered before the ride, so there is no estimated maximum.</p>
           )}
-        </>
+        </div>
       )}
-    </div>
+    </>
   );
 }
 

@@ -44,7 +44,8 @@ test("take the README screenshots", async ({ page: home, context, request }) => 
   await rider.getByRole("button", { name: "Happy", exact: true }).click();
 
   // The simulated pedaling: the soft glow comes on around the video.
-  await staff.getByLabel(/Simulated speed/).fill("45");
+  // (The arrow keys change it by 5, so the settings can stay closed.)
+  for (let rpm = 0; rpm < 45; rpm += 5) await staff.keyboard.press("ArrowUp");
   await expect(rider.getByTestId("pedaling-glow")).toHaveClass(/opacity-100/);
   await expect(rider.getByRole("status")).toHaveText("Marco is here with you.");
   await rider.waitForTimeout(2500); // let the glow finish fading in

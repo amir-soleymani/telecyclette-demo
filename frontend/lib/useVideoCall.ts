@@ -102,8 +102,8 @@ const CALL_RETRY_WAIT = 10_000;
 // for apps to use; the backend uses the same number (REPLACED_CLOSE_CODE in rooms.py).
 const REPLACED_CLOSE_CODE = 4000;
 
-// What staff filled in for this session. Both can be empty.
-export type Ride = { companionName: string; place: string };
+// What staff filled in for this session. Each can be empty.
+export type Ride = { companionName: string; place: string; riderName: string };
 
 // The questions the backend can show on the rider's screen.
 export type RiderQuestion = { type: "ask-mood"; moment: MoodMoment } | { type: "ask-exertion" };
@@ -469,7 +469,11 @@ export function useVideoCall(role: Role, code: string) {
         }
         const room = await response.json();
         if (stopped) return;
-        setRide({ companionName: room.companion_name, place: room.place });
+        setRide({
+          companionName: room.companion_name,
+          place: room.place,
+          riderName: room.rider_name,
+        });
         // The ride has already ended (e.g. the page was reloaded): no camera, no call.
         if (room.ride?.ended_at) {
           setStatus(room.ride.stop_reason === "finished" ? "finished" : "stopped");

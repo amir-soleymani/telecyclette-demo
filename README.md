@@ -34,11 +34,11 @@ The staff page follows the ride in three steps. During the ride everything stays
 
 | Staff, step 1: set up | Staff, step 2: ride | Staff, step 3: after |
 |---|---|---|
-| ![Check the call, safety limits, the pedaling check and the links to share](docs/screenshots/staff-setup.png) | ![Ride timer, connection, pedaling and exertion side by side, and the red flags in a column that stays in view](docs/screenshots/staff.png) | ![How the ride ended, the mood before and after, and the button to the report](docs/screenshots/staff-after.png) |
+| ![Check the call, safety limits, the pedaling check and the links to share](docs/screenshots/staff-setup.png) | ![Large ride time, pedaling and exertion, the red flags in a column that stays in view, and a closed Settings section](docs/screenshots/staff.png) | ![How the ride ended, the mood before and after, and the button to the report](docs/screenshots/staff-after.png) |
 
 | Session report | Companion (phone) |
 |---|---|
-| ![Key numbers, mood before and after, pedaling and exertion chart](docs/screenshots/report.png) | ![The rider's video, the rider's pedaling in rpm and the call quality](docs/screenshots/companion.png) |
+| ![Key numbers, mood before and after, pedaling and exertion chart](docs/screenshots/report.png) | ![The rider's video full screen, with who they are riding with and the call quality at the top and the pedaling speed at the bottom](docs/screenshots/companion.png) |
 
 The camera pictures in the screenshots and the demo video are free stock footage, not a real RideAlong ride: a first-person ride along a riverside path as the companion's camera, and an older man on an exercise bike as the rider's camera (credits below). A small recording-only script plays each clip as that screen's camera (`frontend/demo/realCameras.ts`). To retake everything, run in `frontend/`: `npm run demo-footage` once (downloads the clips, about 90 MB), then `npm run screenshots` and `npm run demo-video` (needs `ffmpeg`). Without the clips, the screenshots fall back to a drawn riverside path.
 
@@ -50,10 +50,10 @@ The look ("warm companion": cream, deep teal, soft peach, rounded cards, the rou
 
 1. Start everything: `docker compose up --build` (or Option B below), then open http://localhost:3000.
 2. **See a finished ride first.** Click **See the session reports** and open the demo ride (Rose, R-0042). It shows the 20-minute ride, the short rest at minute 11, one exertion check-in without an answer, and the mood going from Okay to Happy. Try **Download CSV**.
-3. **Start a live ride.** Click **Start a ride session**, type a companion name (e.g. Marco) and a place, and press **Create session**. The staff page opens on the **Set up** step.
+3. **Start a live ride.** Click **Start a ride session**, type the first names (e.g. Carlo and Marco) and a place, and press **Create session**. The staff page opens on the **Set up** step.
 4. Open the **rider** link in a new tab: it joins by itself. Open the **companion** link in another tab and press **Join the ride**. Allow the camera and microphone. Each tab shows the other's video (the same webcam twice).
-5. On the staff tab, check both connection lines are green and press **Start the ride** (the page moves to the **Ride** step), answer the mood question on the rider tab, then move the **Simulated speed** slider to about 45 rpm: the rider's video gets a soft peach glow, and the companion sees the number.
-6. Press **Ask how hard it feels now** and answer on the rider tab. Open **Test tools** and press **Pretend poor**: after a few seconds the rider sees "Marco is still with you", and the sound keeps going.
+5. On the staff tab, check both connection lines are green and press **Start the ride** (the page moves to the **Ride** step), answer the mood question on the rider tab, then press the **Up arrow** key a few times, to about 45 rpm: the rider's video gets a soft peach glow, and the companion sees the number.
+6. Press **Ask how hard it feels now** and answer on the rider tab. Open **Settings**, then **Test tools**, and press **Pretend poor**: after a few seconds the rider sees "Marco is still with you", and the sound keeps going.
 7. Press **Finish the ride**: the staff tab moves to the **After** step. Answer the "after" mood question on the rider tab, then click **Open the session report**.
 
 ## 3. Clinical design decisions
@@ -73,7 +73,7 @@ The look ("warm companion": cream, deep teal, soft peach, rounded cards, the rou
   - _Read aloud button:_ helps people who find reading hard or don't have their glasses on.
   - _No animations:_ movement can distract, or cause dizziness. The one exception is the soft glow while pedaling, which fades in and out slowly over 2 seconds, and at once on devices set to "reduce motion".
   - _Gentle pedaling feedback, no numbers:_ a soft glow around the video while the rider pedals. No speed, score or target, so the ride never feels like a test or a race. The companion sees the number and can encourage them in person.
-- **Privacy by design**: no video or audio is ever recorded. The database holds a pseudonym and a first name, the safety settings, and timestamped events (cadence, heart rate and connection quality every 10 seconds, exertion answers, alerts, the stop). The rider's age, used only for the heart-rate estimate, stays in the staff browser tab and is never saved. The medical reason for a stop is shown only to staff.
+- **Privacy by design**: no video or audio is ever recorded. The database holds a pseudonym and a first name, the safety settings, and timestamped events (cadence, heart rate and connection quality every 10 seconds, exertion answers, alerts, the stop). The rider's age, used only for the heart-rate estimate, stays in the staff browser tab and is never saved. The first names typed for a session are kept in memory only, not in the database. The medical reason for a stop is shown only to staff.
 
 ## 4. Technical design decisions
 
@@ -175,13 +175,13 @@ npm run e2e
 1. Start a call as above. On the staff tab, choose the **Longest ride time** and **Suggest a rest if the rider answers above**, type an age if you like, and press **Start the ride**. The timer starts.
 2. The rider tab asks "How are you feeling today?". Tap a face: the staff tab shows it under **Mood**.
 3. Press **Ask how hard it feels now** (or wait 3 minutes). Answer on the rider tab. An answer above your limit shows an amber suggestion at the top of the staff tab; press **Noted**. If nobody answers for 30 seconds, staff are asked to check on the rider.
-4. Optional: under **Heart rate**, choose **Heart-rate simulator** and move the slider.
+4. Optional: open **Settings** and choose **Heart-rate simulator** and move the slider.
 5. End the ride with **Finish the ride** (the rider is asked how they feel now) or with one of the red-flag buttons (the ride stops at once on all screens).
 
 ### Try the connection tools (no bad network needed)
 
 1. Start a call as above. On the staff tab, the **Call connection** panel shows a green dot for each side.
-2. Open **Test tools: simulate a bad connection** at the bottom of the staff tab and press **Pretend poor**. After about 6 seconds the rider tab shows the companion's initial and "Marco is still with you. The picture will be back soon.", while the sound keeps playing. The companion tab says its video is paused.
+2. Open **Test tools: simulate a bad connection** at the bottom of the staff tab (during the ride it is inside **Settings**) and press **Pretend poor**. After about 6 seconds the rider tab shows the companion's initial and "Marco is still with you. The picture will be back soon.", while the sound keeps playing. The companion tab says its video is paused.
 3. Press **Real connection**: after about 10 seconds a smaller picture comes back, and after 10 more the full picture.
 4. Press **Drop the link once**: both tabs lose their link to the backend and come back by themselves. The staff panel shows "reconnected 1 time".
 
@@ -235,7 +235,7 @@ If the phone can't connect: check both devices are on the same Wi-Fi (guest netw
 
 ## 6. Limitations and next steps
 
-**What has been tested, and what not yet.** Everything above is covered by automated tests: 74 backend tests (pytest) and 61 browser tests (Playwright, with axe-core accessibility checks), run on every push by GitHub Actions. The browser tests run both sides of the call in one Chrome with a fake camera. **Not tested yet:** a call between real devices on a real network (the checklist is ready in [docs/real-device-test.md](docs/real-device-test.md)), and real Bluetooth cadence and heart-rate sensors (the byte parsing is tested with hand-made sensor messages, but no physical sensor has been connected yet).
+**What has been tested, and what not yet.** Everything above is covered by automated tests: 74 backend tests (pytest) and 62 browser tests (Playwright, with axe-core accessibility checks), run on every push by GitHub Actions. The browser tests run both sides of the call in one Chrome with a fake camera. **Not tested yet:** a call between real devices on a real network (the checklist is ready in [docs/real-device-test.md](docs/real-device-test.md)), and real Bluetooth cadence and heart-rate sensors (the byte parsing is tested with hand-made sensor messages, but no physical sensor has been connected yet).
 
 - **TURN server.** The app uses a free public STUN server, which helps browsers find a direct route to each other. That works on most home Wi-Fi, but many hospital, care-home and mobile networks block direct routes. Real-world use would need a TURN server (e.g. coturn), which relays the video when no direct route exists.
 - **Rooms are kept in memory.** The rides and their events are saved in the database, but the open rooms (who is connected, the open question, the check-in timer) live in the backend's memory. Restarting the backend during a ride ends it (the rider's screen then calmly says the ride is not open).

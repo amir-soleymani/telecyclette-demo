@@ -40,20 +40,22 @@ def test_get_room_works_with_lower_case_code():
         "connected": [],
         "companion_name": "",
         "place": "",
+        "rider_name": "",
         "ride": None,
         "connection": {"companion": None, "rider": None},
         "simulation": None,
     }
 
 
-def test_room_remembers_the_companion_and_place():
-    details = {"companion_name": " Marco ", "place": "along the river"}
+def test_room_remembers_the_names_and_place():
+    details = {"companion_name": " Marco ", "place": "along the river", "rider_name": "Carlo"}
     code = client.post("/rooms", json=details).json()["code"]
 
     room = client.get(f"/rooms/{code}").json()
 
     assert room["companion_name"] == "Marco"  # spaces around the name are removed
     assert room["place"] == "along the river"
+    assert room["rider_name"] == "Carlo"
 
 
 def test_too_long_name_is_refused():

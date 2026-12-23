@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { apiUrl } from "@/lib/api";
 import { EXERTION_LABELS, type ExertionLevel } from "@/lib/exertion";
 import AlertPanel from "@/components/AlertPanel";
+import CadencePanel from "@/components/CadencePanel";
 import ConnectionPanel, { type RoomConnection } from "@/components/ConnectionPanel";
 import ExertionPanel from "@/components/ExertionPanel";
 import HeartRatePanel from "@/components/HeartRatePanel";
@@ -24,17 +25,20 @@ const CEILING_CHOICES: ExertionLevel[] = [3, 4, 5];
 
 type RideSetupProps = {
   code: string;
-  cadence: React.ReactNode; // the pedaling panel (it has its own state)
   links: (large: boolean) => React.ReactNode; // the session code and links, large while setting up
+  testTools: React.ReactNode;
 };
 
-export default function RideSetup({ code, cadence, links }: RideSetupProps) {
+export default function RideSetup({ code, links, testTools }: RideSetupProps) {
   const [ride, setRide] = useState<Ride | null>(null);
   const [connection, setConnection] = useState<RoomConnection | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [maxDuration, setMaxDuration] = useState(20);
   const [ceiling, setCeiling] = useState<ExertionLevel>(4);
   const [age, setAge] = useStoredAge(code);
+  // The place inside "Settings" where the pedaling and heart-rate panels put
+  // their controls during the ride. React hands us the real element (setSensorSettings).
+  const [sensorSettings, setSensorSettings] = useState<HTMLElement | null>(null);
 
   // Ask the backend about the ride now, and again every 2 seconds, to see the
   // rider's answers. (This is called "polling". It is simpler than listening on
@@ -97,7 +101,7 @@ export default function RideSetup({ code, cadence, links }: RideSetupProps) {
           Could not reach the backend. Please reload the page.
         </p>
       )}
-      {step !== "setup" && links(false)}
+      {step === "after" && links(false)}
 
       {/* One layout for all three steps. Left: what is happening. Right: what
           staff can do; on a laptop it stays in view while the left side
@@ -163,15 +167,23 @@ export default function RideSetup({ code, cadence, links }: RideSetupProps) {
                 </form>
               )
             : ride && (
-                <div className={`flex flex-col gap-5 ${card}`}>
+                <div
+                  className={`flex flex-wrap items-start justify-between gap-x-10 gap-y-5 ${card}`}
+                >
                   <RideTimer ride={ride} age={age} />
-                  {connection && step === "ride" && <ConnectionPanel connection={connection} />}
+                  {connection && step === "ride" && (
+                    <div className="min-w-60 flex-1">
+                      <ConnectionPanel connection={connection} />
+                    </div>
+                  )}
                 </div>
               )}
           {/* Pedaling and exertion side by side, like two dials. After the
               ride the pedaling panel closes and its sensor hangs up. */}
           <div className={`grid items-start gap-6 ${step === "ride" ? "md:grid-cols-2" : ""}`}>
-            {step !== "after" && cadence}
+            {step !== "after" && (
+              <CadencePanel code={code} settings={step === "ride" ? sensorSettings : undefined} />
+            )}
             {ride && (
               <div className={card}>
                 <ExertionPanel code={code} ride={ride} onChange={setRide} />
@@ -179,9 +191,23 @@ export default function RideSetup({ code, cadence, links }: RideSetupProps) {
             )}
           </div>
           {step === "ride" && (
-            <div className={card}>
-              <HeartRatePanel code={code} age={age} />
-            </div>
+            <>
+              <HeartRatePanel code={code} age={age} settings={sensorSettings} />
+              {/* Everything staff rarely need during the ride, closed until they open it. */}
+              <details className={card}>
+                <summary className="cursor-pointer text-xl font-extrabold">
+                  Settings{" "}
+                  <span className="text-base font-normal text-muted">
+                    links, sensors and test tools
+                  </span>
+                </summary>
+                <div className="mt-5 flex flex-col gap-6">
+                  <div ref={setSensorSettings} className="flex flex-col gap-6" />
+                  {links(false)}
+                  {testTools}
+                </div>
+              </details>
+            </>
           )}
         </div>
 
@@ -200,6 +226,7 @@ export default function RideSetup({ code, cadence, links }: RideSetupProps) {
           )}
         </div>
       </div>
+      {step !== "ride" && testTools}
     </section>
   );
 }
@@ -255,10 +282,10 @@ function RideTimer({ ride, age }: { ride: Ride; age: string }) {
   const elapsedSeconds = Math.max(0, Math.floor((until - startedAt) / 1000));
 
   return (
-    <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2 text-lg">
+    <div className="flex flex-col gap-3 text-lg">
       <p>
         Ride time:{" "}
-        <strong className="text-5xl font-extrabold tabular-nums">
+        <strong className="block text-8xl leading-none font-extrabold tabular-nums">
           {formatTime(elapsedSeconds)}
         </strong>{" "}
         of {ride.max_duration_min} minutes

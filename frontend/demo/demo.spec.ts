@@ -32,7 +32,8 @@ test("record the demo video", async ({ browser, request }) => {
     recordVideo: { dir: OUT, size: { width: 1920, height: 1080 } },
     permissions: ["camera", "microphone"],
   });
-  await useRealCameras(context); // the riverside clip and the rider clip, if downloaded
+  // The riverside clip and the rider clip: the cameras, and the first seconds of the video.
+  if (!(await useRealCameras(context))) throw new Error("Run `npm run demo-footage` first.");
   const startedAt = Date.now();
   const stage = await context.newPage();
   // Served from the app's own address, so the screens in it count as the same
@@ -141,8 +142,23 @@ test("record the demo video", async ({ browser, request }) => {
 
   // ---- The ride, scene by scene ----
 
+  // The clips must be ready before the first scene, or the video opens on an empty page.
+  await stage.waitForFunction(() =>
+    [...document.querySelectorAll("video")].every((video) => video.readyState >= 3),
+  );
+  await scene("opening", "", async () => {
+    await stage.evaluate(() => {
+      for (const video of document.querySelectorAll("video")) video.play();
+    });
+    await open("staff", "/"); // loads behind the opening
+  });
+
   await scene("title", "", async () => {
-    await open("staff", "/"); // loads behind the title card
+    await stage.evaluate(() => {
+      const opening = document.getElementById("opening")!;
+      opening.style.opacity = "0";
+      setTimeout(() => opening.remove(), 1000);
+    });
   });
 
   await scene("home", "", async () => {
@@ -165,6 +181,7 @@ test("record the demo video", async ({ browser, request }) => {
       .locator("form")
       .filter({ has: staff.getByRole("button", { name: "Create session" }) });
     await spot(form);
+    await staff.getByLabel("Rider's first name").pressSequentially("Carlo", { delay: 120 });
     await staff.getByLabel("Companion's first name").pressSequentially("Marco", { delay: 120 });
     await staff.getByLabel(/Where they ride/).pressSequentially("along the river", { delay: 70 });
     await pause(500);
@@ -231,9 +248,10 @@ test("record the demo video", async ({ browser, request }) => {
     await focus("staff", "rider");
     const pedaling = staff.getByRole("region", { name: /Pedaling/ });
     await spot(pedaling);
-    for (const rpm of ["15", "25", "35", "45"]) {
-      await pause(700);
-      await staff.getByLabel(/Simulated speed/).fill(rpm);
+    // The Up arrow key adds 5 rpm, so the settings can stay closed.
+    for (let rpm = 0; rpm < 45; rpm += 5) {
+      await staff.locator("body").dispatchEvent("keydown", { key: "ArrowUp" });
+      await pause(350);
     }
   });
 
@@ -244,6 +262,7 @@ test("record the demo video", async ({ browser, request }) => {
       await unspot("staff");
       await focus("companion");
       await spot(companion.getByText(/Rider.s pedaling/));
+      await expect(companion.getByText(/Rider.s pedaling: [34]\d rpm/)).toBeVisible(); // not 0
     },
   );
 

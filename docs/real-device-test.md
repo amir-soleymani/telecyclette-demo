@@ -50,7 +50,7 @@ the laptop and the phone are on a small network of their own.
 | **D. Automatic reconnect** ||||
 | D1 | On the laptop, turn Wi-Fi off for 10 seconds, then on again. Touch nothing else. | Rider screen: "The picture has paused. Please wait a moment.", then the call comes back by itself. Staff page: "reconnected 1 time". | |
 | D2 | On the phone, switch the companion page to another app for 30 seconds, then come back. | The call comes back by itself (or within a few seconds of coming back). | |
-| **E. Test tools (staff page, "Test tools")** ||||
+| **E. Test tools (staff page, "Test tools", inside "Settings" during the ride)** ||||
 | E1 | Press **Pretend poor**. | Same as C1, and the companion sees "(simulated by staff)". | |
 | E2 | Press **Real connection**. | Same as C2. | |
 | E3 | Press **Drop the link once**. | Same as D1. | |

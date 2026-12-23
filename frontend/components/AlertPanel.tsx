@@ -29,8 +29,13 @@ export default function AlertPanel({
     // role="alert": screen readers read a new alert out straight away. The box
     // is always on the page (empty when there is nothing), because a region
     // that appears later may not be announced. It sits at the top of
-    // the right-hand column, which stays in view while staff scroll.
-    <div role="alert" aria-label="Suggestions for staff" className="flex flex-col gap-3">
+    // the right-hand column, which stays in view while staff scroll. The negative
+    // margin takes back the column's gap while the box is empty.
+    <div
+      role="alert"
+      aria-label="Suggestions for staff"
+      className="flex flex-col gap-3 empty:-mb-6"
+    >
       {ride.alerts.map((alert) => (
         <div
           key={alert.key}

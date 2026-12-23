@@ -37,11 +37,14 @@ REPLACED_CLOSE_CODE = 4000
 class Room:
     """One ride session: its code and the browsers currently connected to it."""
 
-    def __init__(self, code: str, companion_name: str = "", place: str = ""):
+    def __init__(self, code: str, companion_name: str = "", place: str = "", rider_name: str = ""):
         self.code = code
         # Shown to the rider: "Riding with Marco along the river". May be empty.
         self.companion_name = companion_name
         self.place = place
+        # Shown to the companion: "Riding with Carlo". Kept in memory only, like
+        # the rest of the room: it is never saved in the database.
+        self.rider_name = rider_name
         # Maps a role ("companion", "rider" or "staff") to that browser's open WebSocket.
         self.peers: dict[str, WebSocket] = {}
         # The id of this ride's row in the "session" table, once staff press "Start the ride".
@@ -109,12 +112,12 @@ def new_code() -> str:
     return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
 
 
-def create_room(companion_name: str = "", place: str = "") -> Room:
+def create_room(companion_name: str = "", place: str = "", rider_name: str = "") -> Room:
     """Create a room with a new code that is not already in use."""
     code = new_code()
     while code in rooms:
         code = new_code()
-    room = Room(code, companion_name, place)
+    room = Room(code, companion_name, place, rider_name)
     rooms[code] = room
     return room
 

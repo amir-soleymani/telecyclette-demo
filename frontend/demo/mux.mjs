@@ -1,17 +1,19 @@
 // Adds the narration to the silent screen recording and saves the finished
 // video as ../docs/demo.mp4. Each scene's voice starts when its scene starts
-// (timeline.json, written by demo.spec.ts). Needs ffmpeg.
+// (timeline.json, written by demo.spec.ts). The seconds before the first scene,
+// while the page was still loading, are cut off. Needs ffmpeg.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 const OUT = "test-results/demo";
 const { video, timeline } = JSON.parse(readFileSync(`${OUT}/timeline.json`, "utf8"));
 
-const inputs = ["-i", video];
+const start = timeline[0].at;
+const inputs = ["-ss", String(start), "-i", video];
 const delays = [];
 timeline.forEach(({ file, at }, index) => {
   inputs.push("-i", file);
-  const ms = Math.round(at * 1000);
+  const ms = Math.round((at - start) * 1000);
   delays.push(`[${index + 1}:a]adelay=${ms}|${ms}[a${index}]`);
 });
 const mix = `${timeline.map((_, i) => `[a${i}]`).join("")}amix=inputs=${timeline.length}:normalize=0[voice]`;

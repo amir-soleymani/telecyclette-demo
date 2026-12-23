@@ -147,6 +147,28 @@
         font-size: 28px;
         color: #4a504b;
       }
+      /* The first seconds: the two people, side by side, before any screen. */
+      #opening {
+        position: absolute;
+        inset: 0 0 150px 0;
+        z-index: 1;
+        display: flex;
+        gap: 12px;
+        background: #f6f1e7;
+        transition: opacity 0.8s ease;
+      }
+      #opening video {
+        height: 100%;
+        min-width: 0;
+        object-fit: cover;
+      }
+      #opening video:first-child {
+        flex: 2;
+        object-position: 50% 12%;
+      }
+      #opening video:last-child {
+        flex: 3;
+      }
       .logo {
         width: 140px;
         height: 140px;
@@ -185,6 +207,10 @@
       <h1>RideAlong</h1>
       <p>A live cycling companion for older adults in care homes</p>
       <p class="small">Learning prototype · not a medical device · no real patient data</p>
+    </div>
+    <div id="opening">
+      <video src="/demo-footage/rider.mp4" muted loop playsinline preload="auto"></video>
+      <video src="/demo-footage/river.mp4" muted loop playsinline preload="auto"></video>
     </div>
     <div id="caption"></div>
   </body>

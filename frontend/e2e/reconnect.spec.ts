@@ -34,12 +34,10 @@ test("the call comes back by itself when the link to the backend drops", async (
     timeout: 20_000,
   });
   expect(links.length).toBe(2); // it really opened a second connection
-  await expect(companion.getByRole("status")).toHaveText(`Session ${code}: Connected`);
+  await expect(companion.getByRole("status")).toHaveText("Riding with Carlo");
 });
 
-test("says the session is not open when it disappeared during a lost link", async ({
-  page,
-}) => {
+test("says the session is not open when it disappeared during a lost link", async ({ page }) => {
   // A room code that never existed stands in for a room lost in a backend restart:
   // the page's first check passes (we fake it), the reconnect check doesn't.
   let checks = 0;
@@ -51,10 +49,9 @@ test("says the session is not open when it disappeared during a lost link", asyn
   });
   await page.goto("/rider/GONE22");
   // The backend refuses to join an unknown room, which looks like a lost link.
-  await expect(page.getByRole("status")).toHaveText(
-    "This ride is not open. Please ask a helper.",
-    { timeout: 20_000 },
-  );
+  await expect(page.getByRole("status")).toHaveText("This ride is not open. Please ask a helper.", {
+    timeout: 20_000,
+  });
 });
 
 test("the companion repairs a broken call: new route first, then a fresh call", async ({
@@ -86,7 +83,7 @@ test("the companion repairs a broken call: new route first, then a fresh call", 
   await page.goto(`/rider/${code}`);
   await companion.goto(`/companion/${code}`);
   await companion.getByRole("button", { name: "Join the ride" }).click();
-  await expect(companion.getByRole("status")).toHaveText(`Session ${code}: Connected`);
+  await expect(companion.getByRole("status")).toHaveText("Riding with Carlo");
 
   // Pretend the browser gave up on the call ("failed"). We can't break a real
   // network inside a test, so we change what the call reports about itself.
@@ -97,18 +94,22 @@ test("the companion repairs a broken call: new route first, then a fresh call", 
     call.dispatchEvent(new Event("connectionstatechange"));
   });
   await expect(companion.getByRole("status")).toHaveText(
-    `Session ${code}: The connection dropped. Reconnecting by itself…`,
+    "The connection dropped. Reconnecting by itself…",
   );
 
   // 1. It tries a new route at once.
   await expect
-    .poll(() => companion.evaluate(() => (window as unknown as { routeRestarts: number }).routeRestarts))
+    .poll(() =>
+      companion.evaluate(() => (window as unknown as { routeRestarts: number }).routeRestarts),
+    )
     .toBe(1);
   // 2. Our pretend call still says "failed", so 10 seconds later it calls again from the start.
-  await expect(companion.getByRole("status")).toHaveText(`Session ${code}: Connected`, {
+  await expect(companion.getByRole("status")).toHaveText("Riding with Carlo", {
     timeout: 20_000,
   });
-  const calls = await companion.evaluate(() => (window as unknown as { peers: unknown[] }).peers.length);
+  const calls = await companion.evaluate(
+    () => (window as unknown as { peers: unknown[] }).peers.length,
+  );
   expect(calls).toBe(2);
   await expect(page.getByRole("status")).toHaveText("Marco is here with you.");
 });

@@ -2,6 +2,7 @@
 
 import { card } from "@/lib/ui";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { bluetoothIsAvailable, connectCadenceSensor, type SensorConnection } from "@/lib/bluetooth";
 import {
   nextSimulatedRpm,
@@ -31,7 +32,19 @@ const ROOM_TEXT: Record<StaffRoomStatus, string> = {
 // Where the rider's pedaling speed comes from, and what it is right now. The
 // staff laptop sits next to the bike, so the sensor connects to it (this keeps
 // the rider's screen simple). The value is sent to the companion and the rider.
-export default function CadencePanel({ code }: { code: string }) {
+//
+// During the ride only the number matters, so the controls move to the page's
+// closed "Settings" section: `settings` is that place in the page. A React
+// "portal" draws them there while they still belong to this panel, so the
+// connected sensor and the chosen speed are kept. Without `settings` (while
+// setting up) the controls are shown right here.
+export default function CadencePanel({
+  code,
+  settings,
+}: {
+  code: string;
+  settings?: HTMLElement | null; // null: the place isn't on the page yet
+}) {
   const [source, setSource] = useState<Source>("simulator");
   const [rpm, setRpm] = useState(0); // what is shown and sent
   const [target, setTarget] = useState(0); // the simulator's slider
@@ -132,20 +145,10 @@ export default function CadencePanel({ code }: { code: string }) {
     }
   }
 
-  return (
-    <section aria-labelledby="cadence-heading" className={`flex flex-col gap-4 ${card}`}>
-      <h2 id="cadence-heading" className="text-xl font-extrabold">
-        Pedaling (cadence)
-      </h2>
+  const riding = settings !== undefined;
 
-      <p role="status" className="text-base text-muted">
-        {ROOM_TEXT[roomStatus]}
-      </p>
-
-      <p className="text-lg">
-        Now: <strong className="text-6xl font-extrabold tabular-nums">{rpm}</strong> rpm
-      </p>
-
+  const controls = (
+    <>
       <fieldset className="flex flex-col gap-1 text-base">
         <legend className="mb-1 font-semibold">Where the speed comes from</legend>
         <SourceChoice value="simulator" chosen={source} onChoose={chooseSource}>
@@ -180,6 +183,41 @@ export default function CadencePanel({ code }: { code: string }) {
           onDisconnect={disconnectSensor}
         />
       )}
+    </>
+  );
+
+  return (
+    <section aria-labelledby="cadence-heading" className={`flex flex-col gap-4 ${card}`}>
+      <h2 id="cadence-heading" className="text-xl font-extrabold">
+        Pedaling (cadence)
+      </h2>
+
+      <p className="text-lg">
+        Now:{" "}
+        <strong
+          className={`font-extrabold tabular-nums ${riding ? "text-8xl leading-none" : "text-6xl"}`}
+        >
+          {rpm}
+        </strong>{" "}
+        rpm
+      </p>
+
+      {/* The settings may be closed, so say here where the number comes from, and
+          say it clearly when the sensor has stopped sending. */}
+      {riding && source === "simulator" && (
+        <p className="text-base text-muted">From the simulator, not a sensor.</p>
+      )}
+      {riding && source === "bluetooth" && sensorStatus !== "connected" && (
+        <p role="alert" className="text-lg font-bold text-danger">
+          No sensor connected. Open Settings below to connect it.
+        </p>
+      )}
+
+      <p role="status" className="text-base text-muted">
+        {ROOM_TEXT[roomStatus]}
+      </p>
+
+      {riding ? settings && createPortal(controls, settings) : controls}
     </section>
   );
 }

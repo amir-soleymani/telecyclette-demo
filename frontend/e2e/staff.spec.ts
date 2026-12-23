@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createRoom, expectAccessible, expectAccessibleForRider } from "./helpers";
+import { createRoom, expectAccessible, expectAccessibleForRider, openSettings } from "./helpers";
 
 // Starts a call between a rider page and a companion page, and waits until the
 // rider's video is playing.
@@ -8,7 +8,7 @@ async function startCall(rider: Page, companion: Page, code: string) {
   await companion.goto(`/companion/${code}`);
   await companion.getByRole("button", { name: "Join the ride" }).click();
   await expect(rider.getByRole("status")).toHaveText("Marco is here with you.");
-  await expect(companion.getByRole("status")).toHaveText(`Session ${code}: Connected`);
+  await expect(companion.getByRole("status")).toHaveText("Riding with Carlo");
 }
 
 // Puts a mark on the video's stream object. A restarted call gets a new stream
@@ -88,7 +88,7 @@ test("staff joining and leaving doesn't disturb an ongoing call", async ({
   await expect(companion.getByText(/Rider’s pedaling/)).toHaveCount(0);
 
   await expect(rider.getByRole("status")).toHaveText("Marco is here with you.");
-  await expect(companion.getByRole("status")).toHaveText(`Session ${code}: Connected`);
+  await expect(companion.getByRole("status")).toHaveText("Riding with Carlo");
   expect(await videoIsStillMarked(rider, "Live video from Marco")).toBe(true);
   expect(await videoIsStillMarked(companion, "Live video from the rider")).toBe(true);
 });
@@ -136,7 +136,7 @@ test("says where Bluetooth sensors work when the browser can't use them", async 
   await expectAccessible(page);
 });
 
-test("shows the cadence from a Bluetooth sensor", async ({ page, request }) => {
+async function pretendCadenceSensor(page: Page) {
   // A pretend sensor: one pedal turn per 1024 ticks (one second of sensor time),
   // starting near 65535 so the counters roll over to 0 during the test.
   await page.addInitScript(() => {
@@ -169,6 +169,10 @@ test("shows the cadence from a Bluetooth sensor", async ({ page, request }) => {
       get: () => ({ requestDevice: async () => device }),
     });
   });
+}
+
+test("shows the cadence from a Bluetooth sensor", async ({ page, request }) => {
+  await pretendCadenceSensor(page);
   await page.goto(`/staff/${await createRoom(request)}`);
 
   await page.getByLabel("Bluetooth sensor").check();
@@ -179,9 +183,34 @@ test("shows the cadence from a Bluetooth sensor", async ({ page, request }) => {
   await expectAccessible(page);
 });
 
+test("a sensor connected while setting up keeps working when the ride starts", async ({
+  page,
+  request,
+}) => {
+  await pretendCadenceSensor(page);
+  await page.goto(`/staff/${await createRoom(request)}`);
+  await page.getByLabel("Bluetooth sensor").check();
+  await page.getByRole("button", { name: "Connect cadence sensor" }).click();
+  await expect(page.getByText(/^Now:/)).toHaveText("Now: 60 rpm");
+
+  await page.getByRole("button", { name: "Start the ride" }).click();
+  await expect(page.getByText("of 20 minutes")).toBeVisible();
+  await expect(page.getByText(/^Now:/)).toHaveText("Now: 60 rpm");
+
+  // Its controls are now in Settings. If the sensor goes, staff are told on the
+  // main page, even with Settings closed.
+  await expect(page.getByText("Connected to Pretend sensor.")).toBeHidden();
+  await openSettings(page);
+  await page.getByRole("button", { name: "Disconnect sensor" }).click();
+  await openSettings(page); // a second click closes it
+  await expect(page.getByText("No sensor connected. Open Settings below")).toBeVisible();
+  await expectAccessible(page);
+});
+
 test("saves the cadence every 10 seconds during the ride", async ({ page, request }) => {
   await page.goto(`/staff/${await createRoom(request)}`);
   await page.getByRole("button", { name: "Start the ride" }).click();
+  await openSettings(page);
   await page.getByLabel(/Simulated speed/).fill("60");
 
   // Wait for the next sample the page sends, and check the backend saved it (201 "Created").

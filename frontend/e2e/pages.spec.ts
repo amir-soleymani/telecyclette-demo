@@ -7,10 +7,11 @@ test("home page is accessible", async ({ page }) => {
   await expectAccessible(page);
 });
 
-test("staff create a session, and the rider sees what they filled in", async ({ page }) => {
+test("staff create a session, and both sides see what they filled in", async ({ page }) => {
   await page.goto("/staff");
   await expectAccessible(page);
 
+  await page.getByLabel("Rider's first name").fill("Carlo");
   await page.getByLabel("Companion's first name").fill("Anna");
   await page.getByLabel(/Where they ride/).fill("by the sea");
   await page.getByRole("button", { name: "Create session" }).click();

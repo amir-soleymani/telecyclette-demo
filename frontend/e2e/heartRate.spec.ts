@@ -5,7 +5,7 @@ import {
   percentOfMax,
   readHeartRate,
 } from "../lib/heartRate";
-import { createRoom, expectAccessible } from "./helpers";
+import { createRoom, expectAccessible, openSettings } from "./helpers";
 
 // Builds a Heart Rate Measurement the way a real sensor sends it (see lib/heartRate.ts).
 function measurement(bpm: number, sixteenBit = false): DataView {
@@ -40,11 +40,12 @@ test.describe("Heart-rate calculations", () => {
   });
 });
 
-// Opens the staff page with an age and starts the ride.
+// Opens the staff page with an age, starts the ride and opens the settings.
 async function startRideWithAge(page: Page, code: string, age: string) {
   await page.goto(`/staff/${code}`);
   await page.getByLabel(/Rider’s age/).fill(age);
   await page.getByRole("button", { name: "Start the ride" }).click();
+  await openSettings(page);
 }
 
 test("staff can show a simulated heart rate with the estimated maximum and the warning", async ({
@@ -52,11 +53,10 @@ test("staff can show a simulated heart rate with the estimated maximum and the w
   request,
 }) => {
   await startRideWithAge(page, await createRoom(request), "80");
-  await expect(page.getByText("Unreliable if on beta-blockers")).toBeVisible();
-
   await page.getByLabel("Heart-rate simulator (for testing)").check();
   await page.getByLabel(/Simulated heart rate/).fill("100");
 
+  await expect(page.getByText("Unreliable if on beta-blockers")).toBeVisible();
   await expect(page.getByText(/Estimated maximum/)).toContainText("152 bpm");
   await expect(page.getByText(/^Now: \d+ bpm$/)).toBeVisible();
   await expectAccessible(page);

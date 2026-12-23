@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createRoom, expectAccessible } from "./helpers";
+import { createRoom, expectAccessible, openSettings } from "./helpers";
 
 // The staff page follows the ride in three steps: Set up, Ride, After.
 
@@ -18,7 +18,13 @@ test("the staff page moves from Set up to Ride to After", async ({ page, request
   await page.getByRole("button", { name: "Start the ride" }).click();
   await expect(current).toHaveText(/Ride/);
   await expect(page.getByRole("button", { name: "Chest pain" })).toBeVisible();
+  // The numbers are large; the links and the controls wait in the closed Settings.
+  await expect(page.getByText("Simulated speed: 40 rpm")).toBeHidden();
+  await expect(page.getByRole("link", { name: /\/rider\// })).toBeHidden();
+  await expectAccessible(page);
+  await openSettings(page);
   await expect(page.getByText("Simulated speed: 40 rpm")).toBeVisible();
+  await expect(page.getByRole("link", { name: /\/rider\// })).toBeVisible();
   await expectAccessible(page);
 
   // After: how it ended and the way to the report. The pedaling panel has closed.

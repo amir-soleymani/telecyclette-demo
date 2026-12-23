@@ -37,8 +37,10 @@ export default function ExertionPanel({
         Latest:{" "}
         {latest ? (
           <>
-            <strong className="text-4xl font-extrabold">{EXERTION_LABELS[latest.level!]}</strong> at{" "}
-            {formatTime(secondsIntoRide(ride, latest.at))}
+            <strong className="block text-6xl leading-tight font-extrabold">
+              {EXERTION_LABELS[latest.level!]}
+            </strong>{" "}
+            at {formatTime(secondsIntoRide(ride, latest.at))}
           </>
         ) : (
           "no answer yet"

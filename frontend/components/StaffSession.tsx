@@ -1,13 +1,12 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import CadencePanel from "@/components/CadencePanel";
 import RideSetup from "@/components/RideSetup";
 import TestToolsPanel from "@/components/TestToolsPanel";
 import { card } from "@/lib/ui";
 
 // The staff page for one session, e.g. /staff/K7M2QX: the ride panel in
-// three steps (RideSetup), and the test tools. It has its own address, so reloading the page
+// three steps (RideSetup), which also places the links and the test tools. It has its own address, so reloading the page
 // keeps everything.
 export default function StaffSession({ code }: { code: string }) {
   const origin = usePageOrigin();
@@ -38,9 +37,8 @@ export default function StaffSession({ code }: { code: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-6 text-lg">
-      <RideSetup code={code} cadence={<CadencePanel code={code} />} links={links} />
-      <TestToolsPanel code={code} />
+    <div className="text-lg">
+      <RideSetup code={code} links={links} testTools={<TestToolsPanel code={code} />} />
     </div>
   );
 }

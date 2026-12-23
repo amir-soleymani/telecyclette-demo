@@ -4,9 +4,14 @@ import { expect, type APIRequestContext, type Page } from "@playwright/test";
 // Creates a session directly through the backend and returns its code.
 export async function createRoom(request: APIRequestContext): Promise<string> {
   const response = await request.post("http://localhost:8100/rooms", {
-    data: { companion_name: "Marco", place: "along the river" },
+    data: { companion_name: "Marco", place: "along the river", rider_name: "Carlo" },
   });
   return (await response.json()).code;
+}
+
+// During the ride the links, the sensors and the test tools are in a closed section.
+export async function openSettings(staff: Page) {
+  await staff.locator("summary", { hasText: "Settings" }).click();
 }
 
 // axe-core checks a page against the accessibility rules it can test by

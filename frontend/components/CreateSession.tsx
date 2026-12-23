@@ -11,6 +11,7 @@ import { apiUrl } from "@/lib/api";
 export default function CreateSession() {
   const router = useRouter(); // lets us move to another page of the app
   const [error, setError] = useState(false);
+  const [riderName, setRiderName] = useState("");
   const [companionName, setCompanionName] = useState("");
   const [place, setPlace] = useState("");
 
@@ -21,7 +22,7 @@ export default function CreateSession() {
       const response = await fetch(`${apiUrl()}/rooms`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ companion_name: companionName, place }),
+        body: JSON.stringify({ companion_name: companionName, place, rider_name: riderName }),
       });
       // fetch only fails by itself when the server can't be reached.
       if (!response.ok) throw new Error(`The backend answered ${response.status}`);
@@ -35,9 +36,15 @@ export default function CreateSession() {
   return (
     <form onSubmit={createSession} className="flex flex-col items-start gap-6">
       <p className="text-lg">
-        The rider sees these words at the top of their screen, for example &ldquo;Riding with Marco
-        along the river&rdquo;. You can leave them empty.
+        The rider and the companion see these words at the top of their screens, for example
+        &ldquo;Riding with Marco along the river&rdquo;. You can leave them empty.
       </p>
+      <TextField
+        label="Rider's first name"
+        value={riderName}
+        onChange={setRiderName}
+        maxLength={30}
+      />
       <TextField
         label="Companion's first name"
         value={companionName}

@@ -49,14 +49,15 @@ class NewRoom(BaseModel):
     """What staff can fill in for a new session.
 
     Pydantic (part of FastAPI) checks the data for us: text that is too long is
-    refused, and spaces around it are removed. Both fields are optional. We ask
-    for a first name only, because the app should hold little personal data.
+    refused, and spaces around it are removed. All fields are optional. We ask
+    for first names only, because the app should hold little personal data.
     """
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
     companion_name: str = Field(default="", max_length=30)
     place: str = Field(default="", max_length=40)
+    rider_name: str = Field(default="", max_length=30)
 
 
 @app.post("/rooms", status_code=201)
@@ -66,7 +67,7 @@ def create_room(details: NewRoom | None = None) -> dict:
     201 is the HTTP status code for "Created".
     """
     details = details or NewRoom()
-    room = rooms.create_room(details.companion_name, details.place)
+    room = rooms.create_room(details.companion_name, details.place, details.rider_name)
     return {"code": room.code}
 
 
@@ -158,6 +159,7 @@ def get_room(code: str, db: Database) -> dict:
         "connected": list(room.peers),
         "companion_name": room.companion_name,
         "place": room.place,
+        "rider_name": room.rider_name,
         "ride": ride_details(ride, room) if ride else None,
         # The latest connection report of each phone, or null if it isn't in
         # the call right now (see connection.py).

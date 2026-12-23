@@ -42,10 +42,9 @@ test("staff can pretend the connection is poor, then drop it, then go back", asy
 
   // Drop: both phones lose their link once and come back by themselves.
   await staff.getByRole("button", { name: "Drop the link once" }).click();
-  await expect(staff.getByTestId("connection-Rider's screen")).toContainText(
-    "reconnected 1 time",
-    { timeout: 20_000 },
-  );
+  await expect(staff.getByTestId("connection-Rider's screen")).toContainText("reconnected 1 time", {
+    timeout: 20_000,
+  });
   await expect(rider.getByRole("status")).toHaveText("Marco is here with you.");
-  await expect(companion.getByRole("status")).toHaveText(`Session ${code}: Connected`);
+  await expect(companion.getByRole("status")).toHaveText("Riding with Carlo");
 });
